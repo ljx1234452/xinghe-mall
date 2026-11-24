@@ -1,6 +1,7 @@
 package com.commerceai.product;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -19,7 +20,7 @@ import static org.mockito.Mockito.when;
 
 class ProductServiceTest {
     private final ProductMapper mapper = mock(ProductMapper.class);
-    private final ProductService products = new ProductService(mapper);
+    private final ProductService products = new ProductService(mapper, mock(ApplicationEventPublisher.class));
 
     @Test
     void createsDraftWithExactPriceAndTenant() {

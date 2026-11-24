@@ -7,7 +7,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,16 +17,20 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Supplier;
 
 @RestController
 public class ProductController {
     private static final String PRODUCT_VERSION = "X-Product-Version";
     private final ProductService products;
     private final PlatformService platform;
+    private final Optional<PublicCatalogCache> catalogCache;
 
-    public ProductController(ProductService products, PlatformService platform) {
+    ProductController(ProductService products, PlatformService platform, Optional<PublicCatalogCache> catalogCache) {
         this.products = products;
         this.platform = platform;
+        this.catalogCache = catalogCache;
     }
 
     @PostMapping("/api/merchant/products")
@@ -71,16 +74,17 @@ public class ProductController {
     }
 
     @GetMapping("/api/shops/{shopId}/products")
-    @Transactional(readOnly = true)
     public ShopCatalog shopProducts(@PathVariable String shopId) {
         PublicShop shop = platform.requirePublicShop(shopId);
-        return new ShopCatalog(shop.name(), products.listForShop(shop.id()));
+        Supplier<List<PublicCatalogProduct>> load = () -> products.listForShop(shop.id());
+        return new ShopCatalog(shop.name(), catalogCache.map(cache -> cache.list(shop.id(), load)).orElseGet(load));
     }
 
     @GetMapping("/api/shops/{shopId}/products/{id}")
-    @Transactional(readOnly = true)
     public Product shopProduct(@PathVariable String shopId, @PathVariable String id) {
-        return products.getForShop(platform.requirePublicShop(shopId).id(), id);
+        PublicShop shop = platform.requirePublicShop(shopId);
+        Supplier<Product> load = () -> products.getForShop(shop.id(), id);
+        return catalogCache.map(cache -> cache.product(shop.id(), id, load)).orElseGet(load);
     }
 
     private static String tenant(HttpServletRequest http) {

@@ -17,6 +17,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
@@ -32,11 +34,15 @@ import static com.commerceai.security.AccountCredentialsRepository.Access.PLATFO
 @Configuration
 public class SecurityConfig {
     private static final int PASSWORD_MAX_BYTES = 72;
+    private static final String PLATFORM_LOGIN = "/api/platform/login";
+    private static final String CUSTOMER_LOGIN = "/api/customer/login";
+    private static final String MERCHANT_LOGIN = "/login";
 
     @Bean
     @Order(1)
     SecurityFilterChain platformSecurity(HttpSecurity http, AccountCredentialsRepository accounts,
-                                         PasswordEncoder passwords) throws Exception {
+                                         PasswordEncoder passwords, ObjectProvider<RedisLoginAttempts> attempts) throws Exception {
+        var limit = new LoginLimitFilter(attempts, PLATFORM_LOGIN, "platform");
         return scoped(http.securityMatcher(PLATFORM_API), SessionScope.PLATFORM, accounts, passwords,
                 accountUsers(accounts, PLATFORM_ADMIN))
                 .authorizeHttpRequests(auth -> auth
@@ -46,17 +52,19 @@ public class SecurityConfig {
                 .requestCache(cache -> cache.disable())
                 .logout(logout -> logout.logoutUrl("/api/platform/logout")
                         .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
-                .formLogin(login -> login.loginProcessingUrl("/api/platform/login")
-                        .successHandler((request, response, authentication) -> response.setStatus(HttpServletResponse.SC_NO_CONTENT))
+                .formLogin(login -> login.loginProcessingUrl(PLATFORM_LOGIN)
+                        .successHandler(limit.clearOnSuccess((request, response, authentication) -> response.setStatus(HttpServletResponse.SC_NO_CONTENT)))
                         .failureHandler((request, response, exception) -> response.setStatus(HttpServletResponse.SC_UNAUTHORIZED)))
+                .addFilterBefore(limit, UsernamePasswordAuthenticationFilter.class)
                 .build();
     }
 
     @Bean
     @Order(2)
     SecurityFilterChain customerSecurity(HttpSecurity http, ObjectProvider<CustomerAccounts> customers,
-                                         PasswordEncoder passwords) throws Exception {
+                                         PasswordEncoder passwords, ObjectProvider<RedisLoginAttempts> attempts) throws Exception {
         var paths = PathPatternRequestMatcher.withDefaults();
+        var limit = new LoginLimitFilter(attempts, CUSTOMER_LOGIN, "customer");
         var provider = new DaoAuthenticationProvider(username -> {
             var accounts = customers.getIfAvailable();
             if (accounts == null) throw new UsernameNotFoundException("顾客账号不存在");
@@ -75,9 +83,10 @@ public class SecurityConfig {
                 .requestCache(cache -> cache.disable())
                 .logout(logout -> logout.logoutUrl("/api/customer/logout").invalidateHttpSession(false)
                         .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
-                .formLogin(login -> login.loginProcessingUrl("/api/customer/login")
-                        .successHandler((request, response, authentication) -> response.setStatus(HttpServletResponse.SC_NO_CONTENT))
+                .formLogin(login -> login.loginProcessingUrl(CUSTOMER_LOGIN)
+                        .successHandler(limit.clearOnSuccess((request, response, authentication) -> response.setStatus(HttpServletResponse.SC_NO_CONTENT)))
                         .failureHandler((request, response, exception) -> response.setStatus(HttpServletResponse.SC_UNAUTHORIZED)))
+                .addFilterBefore(limit, UsernamePasswordAuthenticationFilter.class)
                 .addFilterAfter(new CustomerAccessFilter(customers), AuthorizationFilter.class)
                 .build();
     }
@@ -85,7 +94,12 @@ public class SecurityConfig {
     @Bean
     @Order(3)
     SecurityFilterChain merchantSecurity(HttpSecurity http, AccountCredentialsRepository accounts,
-                                         PasswordEncoder passwords, UserDetailsService merchantUsers) throws Exception {
+                                         PasswordEncoder passwords, UserDetailsService merchantUsers,
+                                         ObjectProvider<RedisLoginAttempts> attempts) throws Exception {
+        var limit = new LoginLimitFilter(attempts, MERCHANT_LOGIN, "merchant");
+        var success = new SavedRequestAwareAuthenticationSuccessHandler();
+        success.setDefaultTargetUrl(MERCHANT_PAGE);
+        success.setAlwaysUseDefaultTargetUrl(true);
         return scoped(http, SessionScope.MERCHANT, accounts, passwords, merchantUsers)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(MERCHANT_API).hasRole(MERCHANT)
@@ -94,10 +108,11 @@ public class SecurityConfig {
                         new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED), MERCHANT_API))
                 .logout(logout -> logout.logoutSuccessUrl(MERCHANT_PAGE + "?logout"))
                 .formLogin(login -> login.loginPage(MERCHANT_PAGE)
-                        .loginProcessingUrl("/login")
-                        .defaultSuccessUrl(MERCHANT_PAGE, true)
+                        .loginProcessingUrl(MERCHANT_LOGIN)
+                        .successHandler(limit.clearOnSuccess(success))
                         .failureUrl(MERCHANT_PAGE + "?error")
                         .permitAll())
+                .addFilterBefore(limit, UsernamePasswordAuthenticationFilter.class)
                 .build();
     }
 

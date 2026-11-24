@@ -1,6 +1,8 @@
 package com.commerceai.platform;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.commerceai.product.PublicCatalogChanged;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -27,10 +29,12 @@ public class PlatformService {
 
     private final PlatformRepository repository;
     private final PasswordEncoder passwordEncoder;
+    private final ApplicationEventPublisher events;
 
-    PlatformService(PlatformRepository repository, PasswordEncoder passwordEncoder) {
+    PlatformService(PlatformRepository repository, PasswordEncoder passwordEncoder, ApplicationEventPublisher events) {
         this.repository = repository;
         this.passwordEncoder = passwordEncoder;
+        this.events = events;
     }
 
     public List<PublicShop> publicShops() {
@@ -100,6 +104,7 @@ public class PlatformService {
         if (current.status().equals(status)) return current;
         repository.changeShopStatus(id, enabled, operator, explanation);
         repository.recordOperation(enabled ? "shop_restored" : "shop_disabled", id, operator, explanation);
+        events.publishEvent(new PublicCatalogChanged(id));
         return requireShop(id, false);
     }
 

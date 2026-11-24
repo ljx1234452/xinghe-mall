@@ -2,6 +2,7 @@ package com.commerceai.product;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -27,9 +28,11 @@ public class ProductService {
     private static final Instant MYSQL_MAX_TIMESTAMP = Instant.parse("2038-01-19T03:14:07.999999Z");
 
     private final ProductMapper mapper;
+    private final ApplicationEventPublisher events;
 
-    public ProductService(ProductMapper mapper) {
+    public ProductService(ProductMapper mapper, ApplicationEventPublisher events) {
         this.mapper = mapper;
+        this.events = events;
     }
 
     @Transactional
@@ -40,6 +43,7 @@ public class ProductService {
         Product product = fromRequest(UUID.randomUUID().toString(), request);
         mapper.insert(tenantId, product);
         if (product.variants() != null) insertVariants(tenantId, product.id(), product.variants());
+        if (product.published()) events.publishEvent(new PublicCatalogChanged(tenantId));
         return product;
     }
 
@@ -74,6 +78,7 @@ public class ProductService {
         }
 
         var state = mapper.findWriteState(tenantId, id).orElseThrow(ProductService::productNotFound);
+        if (current.published() || state.published()) events.publishEvent(new PublicCatalogChanged(tenantId));
         return new Product(product.id(), product.name(), state.priceCents(), state.stock(), state.published(),
                 product.imageUrl(), product.description(), state.updatedAt(), variants);
     }
@@ -129,6 +134,7 @@ public class ProductService {
         if (mapper.updatePublished(tenantId, id, published) == 0) {
             throw productNotFound();
         }
+        events.publishEvent(new PublicCatalogChanged(tenantId));
     }
 
     @Transactional
@@ -137,6 +143,7 @@ public class ProductService {
             if (mapper.findWriteState(tenantId, id).isPresent()) throw productConflict();
             throw productNotFound();
         }
+        events.publishEvent(new PublicCatalogChanged(tenantId));
     }
 
     ProductPublicationBatch.Result setPublishedBatch(String tenantId, ProductPublicationBatch.Request request) {
@@ -164,6 +171,7 @@ public class ProductService {
         // Each item commits independently so one failed write does not undo other products.
         try {
             if (mapper.updateBatchPublication(tenantId, id, published, version, onlyOutOfStock) != 0) {
+                events.publishEvent(new PublicCatalogChanged(tenantId));
                 return new ProductPublicationBatch.Outcome(id, "saved");
             }
             String outcome = mapper.findWriteState(tenantId, id)

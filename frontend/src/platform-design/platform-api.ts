@@ -1,4 +1,4 @@
-import type { SessionCsrf } from '../product-api'
+import { loginBlockMessage, type SessionCsrf } from '../product-api'
 import {
   changeAccountStatus, changeShopStatus, DesignError, openShop, renameShop, resetAccountPassword,
   type CustomerAccount, type MerchantAccount, type OpenShopInput, type Shop, type Status, type StatusFilter,
@@ -33,6 +33,10 @@ export class PlatformRequestError extends DesignError {
 async function request(path: string, init: RequestInit = {}) {
   const response = await fetch(path, { cache: 'no-store', credentials: 'same-origin', ...init })
   if (response.ok) return response
+  if (path === '/api/platform/login') {
+    const blocked = loginBlockMessage(response)
+    if (blocked) throw new PlatformRequestError(response.status, blocked)
+  }
   const problem = await response.json().catch(() => null) as {
     detail?: string; fieldErrors?: Partial<Record<FieldName, string>>
   } | null

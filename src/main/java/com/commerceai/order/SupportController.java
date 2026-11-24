@@ -1,19 +1,46 @@
 package com.commerceai.order;
 
 import com.commerceai.security.MerchantIdentity;
+import com.commerceai.security.SupportStreamAccess;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.security.Principal;
 import java.util.List;
+import java.util.Optional;
 
 @RestController
 public class SupportController {
     private final SupportService support;
+    private final Optional<SupportNotifications> notifications;
+    private final Optional<SupportStreamAccess> streamAccess;
 
-    public SupportController(SupportService support) { this.support = support; }
+    public SupportController(SupportService support, Optional<SupportNotifications> notifications,
+                             Optional<SupportStreamAccess> streamAccess) {
+        this.support = support;
+        this.notifications = notifications;
+        this.streamAccess = streamAccess;
+    }
+
+    @GetMapping(value = "/api/customer/support/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    ResponseEntity<SseEmitter> customerEvents(Principal principal, HttpServletRequest request) {
+        var audience = customer(principal);
+        return notifications.map(service -> stream(service.open(audience,
+                        streamAccess.orElseThrow().customer(request, audience.owner()))))
+                .orElseGet(() -> ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build());
+    }
+
+    @GetMapping(value = "/api/merchant/support/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    ResponseEntity<SseEmitter> merchantEvents(HttpServletRequest request) {
+        var identity = MerchantIdentity.require(request);
+        return notifications.map(service -> stream(service.open(new SupportService.Viewer(true, identity.tenantId()),
+                        streamAccess.orElseThrow().merchant(request, identity))))
+                .orElseGet(() -> ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build());
+    }
 
     @GetMapping("/api/customer/support")
     ResponseEntity<List<SupportService.ThreadView>> customerList(Principal principal) { return noStore(support.list(customer(principal))); }
@@ -63,6 +90,10 @@ public class SupportController {
 
     private static SupportService.Viewer customer(Principal principal) { return new SupportService.Viewer(false, principal.getName()); }
     private static SupportService.Viewer merchant(HttpServletRequest request) { return new SupportService.Viewer(true, MerchantIdentity.require(request).tenantId()); }
+    private static ResponseEntity<SseEmitter> stream(SseEmitter emitter) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .contentType(MediaType.TEXT_EVENT_STREAM).header("X-Accel-Buffering", "no").body(emitter);
+    }
     private static <T> ResponseEntity<T> noStore(T body) { return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body); }
     record Position(long lastMessageId) {}
     record Unread(long unread) {}

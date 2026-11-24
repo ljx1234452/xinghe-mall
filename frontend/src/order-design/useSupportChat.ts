@@ -1,8 +1,9 @@
-import { computed, onMounted, onUnmounted, shallowRef } from 'vue'
+import { computed, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import type { SessionCsrf } from '../product-api'
 import { closeSupportThread, listSupportThreads, loadSupportMessages, markSupportRead, sendSupportMessage } from './live-api'
 import type { Role } from './model'
 import { customerSupportReadEvent, type SupportEntry, type SupportMessage, type SupportSend, type SupportThread } from './support'
+import { subscribeSupportUpdates, supportPollInterval } from './support-events'
 
 export function useSupportChat(role: Role, session: SessionCsrf & { tenantId?: string }, initialEntry?: SupportEntry,
   sessionError?: (cause: unknown) => Promise<boolean>) {
@@ -24,7 +25,9 @@ export function useSupportChat(role: Role, session: SessionCsrf & { tenantId?: s
   let outbox: SupportSend | undefined
   let selection = 0
   let disposed = false
+  let refreshPending = false
   let timer: ReturnType<typeof setInterval>
+  let unsubscribe: (() => void) | undefined
 
   async function showError(cause: unknown) {
     if (disposed || await sessionError?.(cause)) return
@@ -93,18 +96,24 @@ export function useSupportChat(role: Role, session: SessionCsrf & { tenantId?: s
   }
 
   async function refreshMessages(id: string, current: number) {
-    const after = syncedThrough.value
-    const page = await loadSupportMessages(role, session, id, after === undefined ? undefined : { after })
-    if (disposed || current !== selection) return
-    mergeMessages(page.messages)
-    if (after === undefined) {
-      beforeCursor = page.messages[0]?.id
-      older.value = page.older
+    for (;;) {
+      const after = syncedThrough.value
+      const page = await loadSupportMessages(role, session, id, after === undefined ? undefined : { after })
+      if (disposed || current !== selection) return
+      mergeMessages(page.messages)
+      if (after === undefined) {
+        beforeCursor = page.messages[0]?.id
+        older.value = page.older
+      }
+      // Send receipts can be ahead of the fetched history with other messages in between.
+      const through = page.messages.at(-1)?.id ?? after ?? 0
+      syncedThrough.value = through
+      update(page.thread)
+      if (!page.messages.length || through >= page.thread.lastMessage) {
+        await markVisible(page.thread, current)
+        return
+      }
     }
-    // Send receipts can be ahead of the fetched history with other messages in between.
-    syncedThrough.value = page.messages.at(-1)?.id ?? after ?? 0
-    update(page.thread)
-    await markVisible(page.thread, current)
   }
 
   async function sync({ manual = false, conversationOnly = false } = {}) {
@@ -189,16 +198,29 @@ export function useSupportChat(role: Role, session: SessionCsrf & { tenantId?: s
     if (error.value) void sync()
   }
 
-  function onVisible() { void sync() }
+  function flushRefresh() {
+    if (!refreshPending || disposed || busy.value || loading.value || syncing.value || document.hidden) return
+    refreshPending = false
+    void sync()
+  }
+
+  function requestRefresh() {
+    refreshPending = true
+    flushRefresh()
+  }
+
+  watch([busy, loading, syncing], flushRefresh)
   onMounted(() => {
     void sync({ manual: true })
-    timer = setInterval(onVisible, 5000)
-    document.addEventListener('visibilitychange', onVisible)
+    unsubscribe = subscribeSupportUpdates(role, requestRefresh)
+    timer = setInterval(requestRefresh, supportPollInterval)
+    document.addEventListener('visibilitychange', requestRefresh)
   })
   onUnmounted(() => {
     disposed = true
+    unsubscribe?.()
     clearInterval(timer)
-    document.removeEventListener('visibilitychange', onVisible)
+    document.removeEventListener('visibilitychange', requestRefresh)
   })
 
   return { threads, selected, entry, messages, listLoading, loading, older, busy, syncing, error, syncWarning, draft, tail, open, start, reset, sync, earlier, send, end }

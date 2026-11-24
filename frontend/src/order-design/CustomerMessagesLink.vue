@@ -2,12 +2,14 @@
 import { onMounted, onUnmounted, shallowRef, useId, watch } from 'vue'
 import { loadCustomerUnread } from './live-api'
 import { customerSupportReadEvent, supportHref } from './support'
+import { subscribeSupportUpdates, supportPollInterval } from './support-events'
 
 const { active = false, enabled = true } = defineProps<{ active?: boolean; enabled?: boolean }>()
 const unread = shallowRef<number | null>()
 const hint = useId()
 let sequence = 0
 let timer: ReturnType<typeof setInterval>
+const signedIn = () => enabled && unread.value !== undefined && unread.value !== null
 
 async function refresh() {
   if (!enabled || document.visibilityState !== 'visible') return
@@ -24,9 +26,13 @@ watch(() => enabled, () => {
   void refresh()
 })
 
+watch(signedIn, (ready, _, onCleanup) => {
+  if (ready) onCleanup(subscribeSupportUpdates('customer', refresh))
+})
+
 onMounted(() => {
   void refresh()
-  timer = setInterval(() => { if (unread.value !== null) void refresh() }, 5000)
+  timer = setInterval(() => { if (unread.value !== null) void refresh() }, supportPollInterval)
   window.addEventListener(customerSupportReadEvent, refresh)
   window.addEventListener('focus', refresh)
   document.addEventListener('visibilitychange', refresh)

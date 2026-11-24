@@ -96,6 +96,12 @@ Windows 启动脚本启用 `redis-session` 配置，需要一个已经运行的 
 
 手动启动时，可以在 JAR 命令后加 `--spring.profiles.active=redis-session`。要在本机演示多实例，可在两个窗口使用相同配置启动同一个包，为其中一个指定 `--server.port=8821`，通过同一主机名访问两个端口。未启用此配置的手动运行和普通测试使用 Tomcat 本地会话。
 
+### C 端商品查询缓存
+
+`redis-session` 配置也启用公开商品列表和详情缓存。商品数据缓存 30 秒，单条 JSON 超过 1 MiB 时直接使用 MySQL 查询结果。每次仍检查店铺是否营业，展示的店名也来自 MySQL。商品新增、编辑、上下架、下单扣库存、取消回补库存和店铺启停会在数据库写入成功后让本店的缓存失效。访问其他店铺的缓存不受影响。
+
+Redis 缓存不可读写时，商品查询可回 MySQL。旧缓存最多保留到有效期结束。不同 MySQL 环境共用同一 Redis 库时，应设置不同的 `XINGHE_CATALOG_REDIS_NAMESPACE`。结算仍使用 MySQL 的当前价格和库存校验。
+
 ### 手动启动
 
 需要 JDK 21、Node.js 22.12 或更高版本和 MySQL 8.4。在项目根目录打开 PowerShell。

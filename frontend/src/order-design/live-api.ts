@@ -1,4 +1,4 @@
-import { postSessionForm, submitLogin, type MerchantSession, type SessionCsrf } from '../product-api'
+import { loginBlockMessage, postSessionForm, submitLogin, type MerchantSession, type SessionCsrf } from '../product-api'
 import type { Address, CartAdd, CartItem, CartSelection, CheckoutRequest, OrderAction, OrderView, Role, SavedAddress } from './model'
 import type { AfterSaleAction, AfterSaleApplication, AfterSaleTicket } from './after-sales'
 import type { SentSupportMessage, SupportPage, SupportSend, SupportThread } from './support'
@@ -41,6 +41,8 @@ export async function authenticate(input: { username: string; nickname: string; 
     await checked(await fetch('/api/customer/register', write(csrf, input)))
   }
   const response = await submitLogin('/api/customer/login', '/api/customer/csrf', input.username, input.password)
+  const blocked = loginBlockMessage(response)
+  if (blocked) throw new OrderRequestError(response.status, blocked)
   if (response.status === 401) throw new Error('用户名或密码有误，请重试。')
   await checked(response)
   const session = await getCustomerSession()

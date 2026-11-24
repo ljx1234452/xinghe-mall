@@ -1,6 +1,8 @@
 package com.commerceai.order;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.commerceai.product.PublicCatalogChanged;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -40,10 +42,12 @@ public class OrderService {
             + READ_TABLES + " LEFT JOIN customer_account c ON c.id = o.customer_id";
     private final JdbcTemplate jdbc;
     private final CartService cart;
+    private final ApplicationEventPublisher events;
 
-    public OrderService(JdbcTemplate jdbc, CartService cart) {
+    public OrderService(JdbcTemplate jdbc, CartService cart, ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.cart = cart;
+        this.events = events;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -133,6 +137,7 @@ public class OrderService {
                     """, number, ++position, item.productId(), item.variantId(), shopName, item.itemName(), item.variantName(), item.price(), item.quantity());
             adjustStock(shop, item.productId(), item.variantId(), -item.quantity());
         }
+        events.publishEvent(new PublicCatalogChanged(shop));
         return forCustomer(customer, number);
     }
 
@@ -219,6 +224,7 @@ public class OrderService {
         jdbc.update("UPDATE mall_order SET status = 'cancelled', closed_at = CURRENT_TIMESTAMP(6) WHERE number = ?", order.number());
         jdbc.update("INSERT INTO mall_order_cancellation (order_number, cancelled_by, reason) VALUES (?, ?, ?)",
                 order.number(), actor, reason);
+        events.publishEvent(new PublicCatalogChanged(order.shopId()));
     }
 
     @Transactional

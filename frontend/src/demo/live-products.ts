@@ -1,6 +1,6 @@
 import {
   checkResponse, createProduct, getMerchantSession, getPublicShops, getShopCatalog, getShopProduct,
-  listMerchantProducts, postSessionForm, setPublished, submitLogin, updateProduct,
+  listMerchantProducts, loginBlockMessage, postSessionForm, setPublished, submitLogin, updateProduct,
   type MerchantSession, type Product, type SessionCsrf,
 } from '../product-api'
 import type { DemoProduct, DemoProductInput } from './demo-products'
@@ -28,6 +28,8 @@ export class MerchantSignInError extends Error {}
 
 export async function signIn(username: string, password: string): Promise<MerchantSession> {
   const response = await submitLogin('/login', '/api/session/csrf', username, password)
+  const blocked = loginBlockMessage(response)
+  if (blocked) throw new MerchantSignInError(blocked)
   if (response.status === 403) throw new MerchantSignInError('登录校验失败，请重新点击登录。')
   await checkResponse(response)
   if (response.redirected && new URL(response.url).searchParams.has('error')) {

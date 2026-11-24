@@ -62,6 +62,16 @@ export function postSessionForm(path: string, csrf: SessionCsrf, fields: Record<
   return fetch(path, { method: 'POST', body, credentials: 'same-origin' })
 }
 
+export function loginBlockMessage(response: Response) {
+  if (response.status === 429) {
+    const seconds = Number(response.headers.get('Retry-After'))
+    return Number.isSafeInteger(seconds) && seconds > 0
+      ? `登录尝试过多，请在 ${seconds} 秒后重试`
+      : '登录尝试过多，请稍后重试。'
+  }
+  if (response.status === 503) return '登录服务暂时不可用，请稍后重试。'
+}
+
 export async function submitLogin(path: string, csrfPath: string, username: string, password: string) {
   async function submit() {
     const csrf = await getJson<SessionCsrf>(await fetch(csrfPath, { cache: 'no-store' }))

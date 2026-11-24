@@ -1,5 +1,6 @@
 package com.commerceai.order;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -11,6 +12,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -28,8 +30,16 @@ public class SupportService {
 
     private final JdbcTemplate jdbc;
     private final CartService accounts;
+    private final Optional<CustomerUnreadCache> unreadCache;
+    private final ApplicationEventPublisher events;
 
-    public SupportService(JdbcTemplate jdbc, CartService accounts) { this.jdbc = jdbc; this.accounts = accounts; }
+    public SupportService(JdbcTemplate jdbc, CartService accounts, Optional<CustomerUnreadCache> unreadCache,
+                          ApplicationEventPublisher events) {
+        this.jdbc = jdbc;
+        this.accounts = accounts;
+        this.unreadCache = unreadCache;
+        this.events = events;
+    }
 
     List<ThreadView> list(Viewer viewer) {
         return jdbc.query(threadSql(viewer) + " WHERE " + viewer.scope() + " = ? ORDER BY t.last_message DESC",
@@ -37,6 +47,11 @@ public class SupportService {
     }
 
     long customerUnread(String customer) {
+        return unreadCache.map(cache -> cache.get(customer, () -> countCustomerUnread(customer)))
+                .orElseGet(() -> countCustomerUnread(customer));
+    }
+
+    private long countCustomerUnread(String customer) {
         return jdbc.queryForObject("""
                 SELECT COUNT(*) FROM support_thread t JOIN support_message m ON m.thread_id = t.id
                 WHERE t.customer_id = ? AND m.id > t.customer_seen AND m.sender <> 'customer'
@@ -92,7 +107,9 @@ public class SupportService {
             }
         }
         requireOpen(lock(viewer, id));
-        return send(viewer, id, requestId, text, reference);
+        Sent sent = send(viewer, id, requestId, text, reference);
+        notify(new Viewer(true, input.shopId()));
+        return sent;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -105,14 +122,21 @@ public class SupportService {
         var existing = findMessage(id, viewer.sender(), requestId);
         if (!existing.isEmpty()) return replay(viewer, existing.getFirst(), text);
         requireOpen(current);
-        return send(viewer, id, requestId, text, null);
+        Sent sent = send(viewer, id, requestId, text, null);
+        unreadCache.ifPresent(cache -> cache.evictAfterCommit(current.customer()));
+        notify(new Viewer(false, current.customer()));
+        return sent;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ThreadView markRead(Viewer viewer, String id, long through) {
         ThreadLock current = lock(viewer, id);
         if (through < 0 || through > current.lastMessage()) throw bad("已读位置无效。");
-        advanceSeen(viewer, id, through);
+        boolean changed = advanceSeen(viewer, id, through);
+        if (changed && !viewer.merchant()) {
+            unreadCache.ifPresent(cache -> cache.evictAfterCommit(viewer.owner()));
+            notify(viewer);
+        }
         return view(viewer, id);
     }
 
@@ -124,8 +148,13 @@ public class SupportService {
         if (current.lastMessage() != expected) throw conflict("有新消息，请查看后再结束会话。");
         if (!current.status().equals("closed")) {
             jdbc.update("UPDATE support_thread SET status = 'closed', closed_at = CURRENT_TIMESTAMP(6) WHERE id = ?", id);
+            notify(new Viewer(false, current.customer()));
         }
         return view(viewer, id);
+    }
+
+    private void notify(Viewer audience) {
+        events.publishEvent(new SupportNotifications.SupportChanged(audience));
     }
 
     private Sent send(Viewer viewer, String id, String requestId, String text, ReferenceView reference) {
@@ -150,13 +179,14 @@ public class SupportService {
                 SupportService::message, thread, sender, requestId);
     }
 
-    private void advanceSeen(Viewer viewer, String id, long through) {
-        jdbc.update("UPDATE support_thread SET " + viewer.seen() + " = GREATEST(" + viewer.seen() + ", ?) WHERE id = ?", through, id);
+    private boolean advanceSeen(Viewer viewer, String id, long through) {
+        return jdbc.update("UPDATE support_thread SET " + viewer.seen() + " = ? WHERE id = ? AND " + viewer.seen() + " < ?",
+                through, id, through) > 0;
     }
 
     private ThreadLock lock(Viewer viewer, String id) {
-        return jdbc.query("SELECT t.status, t.last_message FROM support_thread t WHERE " + viewer.scope() + " = ? AND t.id = ? FOR UPDATE",
-                (row, index) -> new ThreadLock(row.getString(1), row.getLong(2)), viewer.owner(), id).stream().findFirst().orElseThrow(SupportService::notFound);
+        return jdbc.query("SELECT t.status, t.last_message, t.customer_id FROM support_thread t WHERE " + viewer.scope() + " = ? AND t.id = ? FOR UPDATE",
+                (row, index) -> new ThreadLock(row.getString(1), row.getLong(2), row.getString(3)), viewer.owner(), id).stream().findFirst().orElseThrow(SupportService::notFound);
     }
 
     private ThreadView view(Viewer viewer, String id) {
@@ -220,7 +250,7 @@ public class SupportService {
         String sender() { return merchant ? "merchant" : "customer"; }
         String seen() { return merchant ? "merchant_seen" : "customer_seen"; }
     }
-    private record ThreadLock(String status, long lastMessage) {}
+    private record ThreadLock(String status, long lastMessage, String customer) {}
     record Reference(String kind, String id) {}
     record ReferenceView(String kind, String id, String label, String orderNumber) {}
     record Send(String requestId, String text) { @Override public String toString() { return "Send[requestId=" + requestId + "]"; } }
