@@ -1,0 +1,148 @@
+import { postSessionForm, submitLogin, type MerchantSession, type SessionCsrf } from '../product-api'
+import type { Address, CartAdd, CartItem, CartSelection, CheckoutRequest, OrderAction, OrderView, Role, SavedAddress } from './model'
+import type { AfterSaleAction, AfterSaleApplication, AfterSaleTicket } from './after-sales'
+import type { SentSupportMessage, SupportPage, SupportSend, SupportThread } from './support'
+
+export type CustomerSession = SessionCsrf & { nickname: string }
+export class OrderRequestError extends Error {
+  constructor(readonly status: number, message: string, readonly latestPrice?: number, readonly available?: number, readonly latestPrices?: Record<string, number>) {
+    super(message)
+  }
+}
+
+async function checked(response: Response) {
+  if (response.ok) return response
+  const problem = await response.json().catch(() => null) as { detail?: string; latestPrice?: number; available?: number; latestPrices?: Record<string, number> } | null
+  throw new OrderRequestError(response.status, problem?.detail || ({
+    401: '请重新登录后继续。', 403: '会话校验失败，请刷新页面后重试。', 404: '找不到该订单。',
+  } as Record<number, string>)[response.status] || '请求失败，请重试。', problem?.latestPrice, problem?.available, problem?.latestPrices)
+}
+
+async function json<T>(path: string, init?: RequestInit): Promise<T> {
+  return (await checked(await fetch(path, { cache: 'no-store', ...init }))).json()
+}
+
+function write(session: SessionCsrf, body: object, tenant?: string): RequestInit {
+  return {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', [session.csrfHeader]: session.csrfToken, ...(tenant ? { 'X-Expected-Tenant': tenant } : {}) },
+    body: JSON.stringify(body),
+  }
+}
+
+export async function getCustomerSession() {
+  const response = await fetch('/api/customer/session', { cache: 'no-store' })
+  return response.status === 401 ? null : (await checked(response)).json() as Promise<CustomerSession>
+}
+
+export async function authenticate(input: { username: string; nickname: string; password: string }, register: boolean) {
+  if (register) {
+    const csrf = await json<SessionCsrf>('/api/customer/csrf')
+    await checked(await fetch('/api/customer/register', write(csrf, input)))
+  }
+  const response = await submitLogin('/api/customer/login', '/api/customer/csrf', input.username, input.password)
+  if (response.status === 401) throw new Error('用户名或密码有误，请重试。')
+  await checked(response)
+  const session = await getCustomerSession()
+  if (!session) throw new Error('登录会话已失效，请重试。')
+  return session
+}
+
+export async function signOut(session: CustomerSession) {
+  await checked(await postSessionForm('/api/customer/logout', session))
+}
+
+const addressPath = '/api/customer/addresses'
+
+export function listAddresses() {
+  return json<SavedAddress[]>(addressPath)
+}
+
+export function saveAddress(session: CustomerSession, address: Address, id?: string) {
+  return json<SavedAddress>(id ? `${addressPath}/${encodeURIComponent(id)}` : addressPath, {
+    ...write(session, address), method: id ? 'PUT' : 'POST',
+  })
+}
+
+export async function deleteAddress(session: CustomerSession, id: string) {
+  await checked(await fetch(`${addressPath}/${encodeURIComponent(id)}`, {
+    method: 'DELETE', headers: { [session.csrfHeader]: session.csrfToken },
+  }))
+}
+
+type OrderData = Omit<OrderView, 'image' | 'variantName'> & { variantName?: string | null }
+const display = (order: OrderData): OrderView => ({ ...order, image: '', variantName: order.variantName ?? '' })
+const path = (role: Role, number?: string) => `/api/${role}/orders${number ? '/' + encodeURIComponent(number) : ''}`
+const cartPath = '/api/customer/cart'
+export const listCart = () => json<CartItem[]>(cartPath)
+export const addCartItem = (session: CustomerSession, { shopId, productId, variantId, quantity, requestId }: CartAdd) =>
+  json<CartItem>(`${cartPath}/items`, write(session, { shopId, productId, variantId, quantity, requestId }))
+export const updateCartItem = (session: CustomerSession, id: string, quantity: number) =>
+  json<CartItem>(`${cartPath}/items/${encodeURIComponent(id)}`, { ...write(session, { quantity }), method: 'PUT' })
+export async function removeCartItem(session: CustomerSession, id: string) {
+  await checked(await fetch(`${cartPath}/items/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { [session.csrfHeader]: session.csrfToken } }))
+}
+export async function placeCart(session: CustomerSession, requestId: string, shopId: string, delivery: Address, items: CartSelection[]) {
+  return display(await json<OrderData>(`${cartPath}/checkout`, write(session, { requestId, shopId, delivery, items })))
+}
+const merchantHeaders = (merchant?: MerchantSession): RequestInit => merchant ? { headers: { 'X-Expected-Tenant': merchant.tenantId } } : {}
+
+const afterSalesPath = '/api/merchant/after-sales'
+export const listCustomerAfterSales = (order: string) => json<AfterSaleTicket[]>(`${path('customer', order)}/after-sales`)
+export const createAfterSale = (session: CustomerSession, order: string, input: AfterSaleApplication) =>
+  json<AfterSaleTicket>(`${path('customer', order)}/after-sales`, write(session, input))
+export const listMerchantAfterSales = (session: MerchantSession) => json<AfterSaleTicket[]>(afterSalesPath, merchantHeaders(session))
+export const loadMerchantAfterSale = (session: MerchantSession, id: string) =>
+  json<AfterSaleTicket>(`${afterSalesPath}/${encodeURIComponent(id)}`, merchantHeaders(session))
+export const updateAfterSale = (session: MerchantSession, id: string, action: AfterSaleAction) =>
+  json<AfterSaleTicket>(`${afterSalesPath}/${encodeURIComponent(id)}`, write(session, action, session.tenantId))
+
+type SupportSession = SessionCsrf & { tenantId?: string }
+const supportPath = (role: Role) => `/api/${role}/support`
+function supportRead(session: SupportSession): RequestInit {
+  return session.tenantId ? { headers: { 'X-Expected-Tenant': session.tenantId } } : {}
+}
+export const listSupportThreads = (role: Role, session: SupportSession) => json<SupportThread[]>(supportPath(role), supportRead(session))
+export async function loadCustomerUnread() {
+  const response = await fetch(`${supportPath('customer')}/unread`, { cache: 'no-store' })
+  if (response.status === 401) return null
+  return (await (await checked(response)).json() as { unread: number }).unread
+}
+export function loadSupportMessages(role: Role, session: SupportSession, id: string, cursor?: { before: number } | { after: number }) {
+  const query = cursor ? 'before' in cursor ? '?before=' + cursor.before : '?after=' + cursor.after : ''
+  return json<SupportPage>(`${supportPath(role)}/${encodeURIComponent(id)}/messages${query}`, supportRead(session))
+}
+export function sendSupportMessage(role: Role, session: SupportSession, input: SupportSend) {
+  if (role === 'customer') return json<SentSupportMessage>(`${supportPath(role)}/send`, write(session, input))
+  return json<SentSupportMessage>(`${supportPath(role)}/${encodeURIComponent(input.threadId!)}/messages`,
+    write(session, { requestId: input.requestId, text: input.text }, session.tenantId))
+}
+export const markSupportRead = (role: Role, session: SupportSession, id: string, lastMessageId: number) =>
+  json<SupportThread>(`${supportPath(role)}/${encodeURIComponent(id)}/read`, write(session, { lastMessageId }, session.tenantId))
+export const closeSupportThread = (session: SupportSession, id: string, lastMessageId: number) =>
+  json<SupportThread>(`${supportPath('merchant')}/${encodeURIComponent(id)}/close`, write(session, { lastMessageId }, session.tenantId))
+
+export async function listOrders(role: Role, merchant?: MerchantSession) {
+  return (await json<OrderData[]>(path(role), merchantHeaders(merchant))).map(display)
+}
+export async function loadOrder(role: Role, number: string, merchant?: MerchantSession) {
+  return display(await json<OrderData>(path(role, number), merchantHeaders(merchant)))
+}
+export async function place(session: CustomerSession, productId: string, input: CheckoutRequest) {
+  const { optionId, ...fields } = input
+  return display(await json<OrderData>(path('customer'), write(session, {
+    ...fields, productId, variantId: optionId === 'single' ? null : optionId,
+  })))
+}
+export async function changeOrder(role: Role, session: SessionCsrf, number: string, action: OrderAction, tenant?: string) {
+  if (action.type === 'approve-cancel' || action.type === 'reject-cancel') {
+    return display(await json<OrderData>(`${path(role, number)}/cancel-request`, write(session, {
+      action: action.type === 'approve-cancel' ? 'approve' : 'reject', requestId: action.requestId,
+      reason: action.type === 'reject-cancel' ? action.reason : undefined,
+    }, tenant)))
+  }
+  let body: object = {}
+  if (action.type === 'ship') body = action.shipping
+  if (action.type === 'cancel') body = { reason: action.reason }
+  return display(await json<OrderData>(`${path(role, number)}/${action.type}`, write(session, body, tenant)))
+}

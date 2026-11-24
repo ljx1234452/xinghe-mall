@@ -1,0 +1,253 @@
+<script setup lang="ts">
+import { computed, nextTick, onMounted, onUnmounted, shallowRef, useTemplateRef } from 'vue'
+import CustomerAuth from './CustomerAuth.vue'
+import CustomerAddressBook from './CustomerAddressBook.vue'
+import CustomerAfterSales from './CustomerAfterSales.vue'
+import OrderCheckout from './OrderCheckout.vue'
+import OrderDetails from './OrderDetails.vue'
+import OrderDirectory from './OrderDirectory.vue'
+import ShoppingCart from './ShoppingCart.vue'
+import SupportWorkspace from './SupportWorkspace.vue'
+import CustomerHeader from './CustomerHeader.vue'
+import { supportEntry, supportHref } from './support'
+import * as api from './live-api'
+import { clearPendingCart, readPendingCart, saveCartNotice, type CartDraft } from './cart-resume'
+import { loadPublicProduct, loadPublicShops } from '../design-p0/live-api'
+import { shopHref } from '../design-p0/routes'
+import type { CartItem, CartSelection, CheckoutRequest, CheckoutResult, Customer, OrderAction, OrderView, SavedAddress, Variant } from './model'
+
+const params = new URLSearchParams(window.location.search)
+const initialSupport = supportEntry(params)
+const focusedTicket = params.get('ticket') ?? undefined
+const shop = params.get('shop') ?? ''
+const productId = params.get('product') ?? ''
+const variantId = params.get('variant')
+const quantity = Number(params.get('quantity'))
+const initialQuantity = Number.isSafeInteger(quantity) && quantity > 0 ? quantity : 1
+const hash = shallowRef(window.location.hash)
+const route = computed(() => {
+  const [view, key, ids] = hash.value.slice(1).split('/')
+  return { checkout: view === 'checkout' || view === 'cart-checkout', cartShop: view === 'cart-checkout' ? key ?? '' : '',
+    ids: ids?.split(',') ?? [], cart: view === 'cart', adding: view === 'add-to-cart', addresses: view === 'addresses', support: view === 'support', order: view === 'orders' ? key ?? '' : '' }
+})
+const customer = shallowRef<api.CustomerSession | null>(null)
+const pendingCart = shallowRef<CartDraft>()
+const active = shallowRef<OrderView>()
+const orders = shallowRef<OrderView[]>([])
+const quote = shallowRef<{ item: { shopId: string; shopName: string; name: string }; option: Variant; cartItems?: CartItem[] }>()
+const returnCheckout = shallowRef(productId && shop ? '#checkout' : undefined)
+const addressBook = shallowRef<{ entries: SavedAddress[]; unavailable: boolean }>({ entries: [], unavailable: false })
+const loading = shallowRef(true)
+const error = shallowRef('')
+const message = shallowRef('')
+const signingOut = shallowRef(false)
+const stage = useTemplateRef<HTMLElement>('stage')
+let sequence = 0
+
+const shopLink = computed(() => '/live.html' + shopHref(shop || active.value?.shopId || 'a'))
+const productLink = computed(() => productId && shop ? '/live.html' + shopHref(shop, productId) : shopLink.value)
+const listLink = '#orders'
+
+function explanation(cause: unknown) {
+  return cause instanceof Error ? cause.message : '暂时无法读取订单，请重试。'
+}
+
+async function loadCheckout() {
+  const [product, shops] = await Promise.all([loadPublicProduct(shop, productId), loadPublicShops()])
+  const store = shops.find(candidate => candidate.id === shop)
+  if (!product || !store) throw new Error('商品或店铺暂不可用，请返回店铺。')
+  const variant = product.variants?.find(candidate => candidate.id === variantId)
+  if ((product.variants?.length || variantId) && !variant) throw new Error('该款式已变化，请返回商品详情重新选择。')
+  return {
+    item: { shopId: shop, shopName: store.name, name: product.name },
+    option: variant ? { id: variant.id!, name: variant.name, price: variant.priceCents, stock: variant.stock, image: variant.imageUrl || product.imageUrl }
+      : { id: 'single', name: '', price: product.priceCents, stock: product.stock, image: product.imageUrl },
+  }
+}
+
+async function loadAddressOptions() {
+  try { return { entries: await api.listAddresses(), unavailable: false } }
+  catch { return { entries: [], unavailable: true } }
+}
+
+async function loadCartCheckout(shop: string, ids: string[]) {
+  const rows = await api.listCart()
+  const cartItems = rows.filter(row => row.shopId === shop && ids.includes(row.id))
+  if (!cartItems.length || cartItems.length !== ids.length || cartItems.some(row => row.unavailable)) {
+    throw new Error('所选商品发生变化，请返回购物车调整后再结算。')
+  }
+  const first = cartItems[0]
+  return { item: { shopId: shop, shopName: first.shopName, name: first.itemName }, option: {
+    id: first.variantId ?? 'single', name: first.variantName, stock: first.stock, price: first.price, image: first.image,
+  }, cartItems }
+}
+
+async function reload() {
+  const request = ++sequence
+  const current = route.value
+  const pending = current.adding ? readPendingCart(shop, productId) : undefined
+  pendingCart.value = pending
+  loading.value = true
+  error.value = ''
+  try {
+    const viewer = await api.getCustomerSession()
+    if (request !== sequence) return
+    customer.value = viewer
+    if (!viewer) return
+    if (current.adding) {
+      if (pending) {
+        await api.addCartItem(viewer, pending)
+        clearPendingCart(pending)
+        saveCartNotice(pending)
+      }
+      if (request === sequence) window.location.replace(productLink.value)
+    } else if (current.checkout) {
+      const [result, options] = await Promise.all([
+        current.cartShop ? loadCartCheckout(current.cartShop, current.ids) : loadCheckout(), loadAddressOptions(),
+      ])
+      if (request === sequence) {
+        quote.value = result
+        addressBook.value = options
+      }
+    } else if (current.order) {
+      const result = await api.loadOrder('customer', current.order)
+      if (request === sequence) active.value = result
+    } else if (!current.addresses && !current.cart && !current.support) {
+      const result = await api.listOrders('customer')
+      if (request === sequence) orders.value = result
+    }
+  } catch (cause) {
+    if (request === sequence) error.value = explanation(cause)
+  } finally {
+    if (request === sequence) loading.value = false
+  }
+}
+
+async function authenticate(input: Customer & { password: string }, register: boolean): Promise<undefined> {
+  await api.authenticate(input, register)
+  return undefined
+}
+
+async function signOut() {
+  if (!customer.value || signingOut.value) return
+  signingOut.value = true
+  try {
+    await api.signOut(customer.value)
+    ++sequence
+    loading.value = false
+    customer.value = null
+    error.value = ''
+    message.value = ''
+    orders.value = []
+    active.value = undefined
+    quote.value = undefined
+    addressBook.value = { entries: [], unavailable: false }
+  } catch (cause) {
+    message.value = explanation(cause)
+  } finally { signingOut.value = false }
+}
+
+async function checkout(input: CheckoutRequest, selection?: CartSelection[]): Promise<CheckoutResult> {
+  if (!customer.value) return { error: '请先登录后继续下单。' }
+  try {
+    if (selection) {
+      const { requestId, shopId, recipient, phone, address } = input
+      return { order: await api.placeCart(customer.value, requestId, shopId, { recipient, phone, address }, selection) }
+    }
+    return { order: await api.place(customer.value, productId, input) }
+  } catch (cause) {
+    if (cause instanceof api.OrderRequestError && cause.status === 401) {
+      customer.value = null
+      message.value = cause.message
+    }
+    return cause instanceof api.OrderRequestError
+      ? { error: cause.message, latestPrice: cause.latestPrice, available: cause.available, latestPrices: cause.latestPrices }
+      : { error: explanation(cause) }
+  }
+}
+
+function open(order: OrderView) {
+  window.location.hash = listLink + '/' + encodeURIComponent(order.number)
+}
+
+function placed(order: OrderView) {
+  message.value = '测试订单已提交。'
+  open(order)
+}
+
+function backToProduct() { window.location.href = productLink.value }
+function backToShop() { window.location.href = shopLink.value }
+function backToList() { window.location.hash = listLink }
+function backFromCheckout() {
+  if (route.value.cartShop) window.location.hash = '#cart'
+  else backToProduct()
+}
+
+function checkoutCart(shop: string, ids: string[]) {
+  window.location.hash = `#cart-checkout/${shop}/${ids.join(',')}`
+}
+
+async function apply(action: OrderAction) {
+  const order = active.value
+  if (!order || !customer.value) return '会话已失效。'
+  if (action.type !== 'cancel' && action.type !== 'receive') return '此操作不可用。'
+  try {
+    const result = await api.changeOrder('customer', customer.value, order.number, action)
+    if (active.value?.number === order.number) active.value = result
+  } catch (cause) {
+    if (cause instanceof api.OrderRequestError && (cause.status === 401 || cause.status === 409)) void reload()
+    return explanation(cause)
+  }
+}
+
+function sync() {
+  if (route.value.checkout) returnCheckout.value = hash.value
+  hash.value = window.location.hash
+  void reload()
+  void nextTick(() => { window.scrollTo(0, 0); stage.value?.focus({ preventScroll: true }) })
+}
+
+onMounted(() => {
+  window.addEventListener('hashchange', sync)
+  void reload()
+})
+onUnmounted(() => { ++sequence; window.removeEventListener('hashchange', sync) })
+</script>
+
+<template>
+  <CustomerHeader :store-href="shopLink" customer-pages="" :messages-enabled="!!customer"
+    :current="route.support ? 'messages' : route.cart || route.cartShop ? 'cart' : route.addresses ? 'addresses' : route.checkout || route.adding ? 'store' : 'orders'">
+    <template v-if="customer">
+      <span class="customer-header-name" :title="customer.nickname">{{ customer.nickname }}</span>
+      <button type="button" aria-label="退出顾客账号" :disabled="signingOut" @click="signOut">退出</button>
+    </template>
+  </CustomerHeader>
+  <main ref="stage" class="workspace customer-page" tabindex="-1">
+    <p v-if="message" class="feedback" role="status">{{ message }} <button type="button" class="text" aria-label="关闭提示" @click="message = ''">×</button></p>
+    <section v-if="loading" class="card empty" role="status">正在加载…</section>
+    <section v-else-if="error" class="card empty" role="alert">
+      <h1>{{ route.adding ? '无法加入购物车' : route.checkout ? '无法确认订单' : '无法读取订单' }}</h1><p>{{ error }}</p>
+      <p v-if="route.adding && pendingCart" class="subtle pending-cart">{{ pendingCart.itemName || '已选商品' }} · {{ pendingCart.variantName || (pendingCart.variantId ? '原选款式' : '单款') }} · {{ pendingCart.quantity }} 件</p>
+      <button v-if="!route.adding || pendingCart" type="button" class="button primary" @click="reload">{{ route.adding ? '重试加购' : '重试' }}</button>
+      <a class="text" :href="route.cartShop ? '#cart' : route.checkout || route.adding ? productLink : listLink">{{ route.adding ? '返回修改' : '返回' }}</a>
+    </section>
+    <CustomerAuth v-else-if="!customer" live :next="route.support ? 'support' : route.adding ? 'add-to-cart' : route.checkout ? 'checkout' : route.addresses ? 'addresses' : route.cart ? 'cart' : 'orders'" :authenticate="authenticate"
+      @signed-in="reload" @back="backToProduct" />
+    <SupportWorkspace v-else-if="route.support" role="customer" :session="customer" :initial-entry="initialSupport" />
+    <CustomerAddressBook v-else-if="route.addresses" :session="customer" :checkout-link="returnCheckout" />
+    <ShoppingCart v-else-if="route.cart" :session="customer" @checkout="checkoutCart" />
+    <OrderCheckout v-else-if="route.checkout && quote" live :item="quote.item" :option="quote.option" :place="checkout"
+      :addresses="addressBook.entries" :address-unavailable="addressBook.unavailable" :initial-quantity="initialQuantity" :cart-items="quote.cartItems"
+      @placed="placed" @back="backFromCheckout" />
+    <template v-else-if="route.order && active">
+      <OrderDetails :key="active.number" :order="active" role="customer" :apply="apply" :contact-href="supportHref(active.shopId, 'order', active.number)" @back="backToList" />
+      <CustomerAfterSales v-if="active.status === 'shipped' || active.status === 'completed'" :key="'after-sales-' + active.number" :order="active" :session="customer" :focused-ticket="focusedTicket" />
+    </template>
+    <OrderDirectory v-else role="customer" :orders="orders" @open="open"
+      @browse="backToShop" />
+  </main>
+</template>
+
+<style scoped>
+.pending-cart { overflow-wrap: anywhere; }
+</style>

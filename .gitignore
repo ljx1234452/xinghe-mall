@@ -1,0 +1,17 @@
+/target/
+/frontend/dist/
+/frontend/node_modules/
+/data/
+/.github/modernize/
+
+.env
+.env.*
+!.env.example
+mysql.properties
+mysql-test.properties
+*.db
+*.log
+*.key
+*.pem
+*.p12
+*.pfx
