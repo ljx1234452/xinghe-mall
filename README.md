@@ -14,6 +14,23 @@
 
 当前发行版将智能客服集成到商城「消息」页。上线验收使用 `qwen3.8-max-0902`，覆盖查单权限、取消确认、售后、政策引用和人工转接，**24/24 个业务场景通过**。同一版客服的政策问答评测覆盖 32 道可答题，平均忠实度 **0.880**。 [v3 评测说明](agent/data/evaluation/v3/README.md) · [上线版 HTML 报告](agent/data/evaluation/v3/report_v3_live_faithfulness_20261129.html)
 
+## 选择下载方式
+
+| 方式 | 入口 | 适用场景 |
+| --- | --- | --- |
+| Docker 一体版 | [`main` 主分支](https://github.com/ljx1234452/xinghe-mall/tree/main) | 一次构建和启动商城、客服及依赖服务 |
+| 拆分版 · Java 商城 | [`standalone-mall` 分支](https://github.com/ljx1234452/xinghe-mall/tree/standalone-mall) | 单独下载 Java 后端和 Vue 前端 |
+| 拆分版 · Agent 客服 | [`standalone-agent` 分支](https://github.com/ljx1234452/xinghe-mall/tree/standalone-agent) | 单独下载智能客服和 FastMCP 工具服务 |
+
+两个拆分分支来自同一版源码，可以分别克隆到两个本地 Git 仓库。也可以打开分支后，通过 GitHub 的 **Code → Download ZIP** 分别下载。
+
+```sh
+git clone --single-branch --branch standalone-mall https://github.com/ljx1234452/xinghe-mall.git xinghe-mall-local
+git clone --single-branch --branch standalone-agent https://github.com/ljx1234452/xinghe-mall.git xinghe-agent-local
+```
+
+按拆分分支首页说明分别启动。商城默认访问本机 Agent 的 `8090` 端口，Agent 默认通过 MCP 查询本机商城的 `8818` 端口。使用其他端口时，分别调整 `XINGHE_ASSISTANT_BASE_URL` 和 `MALL_JAVA_BASE_URL`。两个分支首页都标注了对应的主分支提交，方便核对版本。
+
 ## Docker Compose 三步启动
 
 使用 Docker Desktop，或安装 Docker Engine 和 Compose v2 插件。在克隆后的仓库根目录执行以下操作。
