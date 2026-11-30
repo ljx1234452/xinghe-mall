@@ -1,0 +1,96 @@
+[project]
+name = "agent-service-toolkit"
+version = "0.1.0"
+description = "FastAPI customer support for the Xinghe mall with Qwen, RAG and controlled tools"
+readme = "README.md"
+authors = [{ name = "Joshua Carroll", email = "carroll.joshk@gmail.com" }]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "License :: OSI Approved :: MIT License",
+    "Framework :: FastAPI",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
+
+requires-python = ">=3.12,<3.15"
+
+dependencies = [
+    "aiosqlite >=0.20",
+    "fastapi ~=0.138.2",
+    "httpx ~=0.28.1",
+    "jiter ~=0.16.0",
+    "langchain ~=1.3.11",
+    "langchain-core ~=1.4.8",
+    "langchain-anthropic ~=1.4.8",
+    "langchain-aws ~=1.6.1",
+    "langchain-chroma ~=1.1.0",
+    "langchain-google-genai ~=4.2.6",
+    "langchain-google-vertexai>=3.2.4",
+    "langchain-groq ~=1.1.3",
+    "langchain-ollama ~=1.1.0",
+    "langchain-openai ~=1.3.3",
+    "langfuse ~=4.12",
+    "langgraph ~=1.2.7",
+    "langgraph-checkpoint-mongodb ~=0.4.0",
+    "langgraph-checkpoint-postgres ~=3.1.0",
+    "langgraph-checkpoint-sqlite ~=3.1.0",
+    "langsmith ~=0.9.4",
+    "numpy ~=2.5.0",
+    "onnxruntime ~= 1.27.0",
+    "pandas ~=3.0.3",
+    "psycopg[binary,pool] ~=3.3.4",
+    "pyarrow >=23.0.1",
+    "pydantic ~=2.13.4",
+    "pydantic-settings ~=2.14.2",
+    "pymysql ~=1.1.2",
+    "python-dotenv ~=1.2.2",
+    "setuptools ~=82.0.1",
+    "tiktoken >=0.13.0",
+    "uvicorn ~=0.49.0",
+    "fastembed>=0.8.0",
+    "mcp>=1.23,<2",
+]
+
+[project.optional-dependencies]
+eval = [
+    "ragas==0.4.4",
+]
+
+[dependency-groups]
+dev = [
+    "pre-commit",
+    "pytest",
+    "pytest-cov",
+    "pytest-env",
+    "pytest-asyncio",
+    "ruff",
+    "mypy ~=2.1.0",
+    "types-pymysql>=1.2.4.20261116",
+]
+
+# Group for scripts that use the Python API client.
+# These are also installed in the default dependencies.
+# To install run: `uv sync --frozen --only-group client`
+client = [
+    "httpx~=0.28.1",
+    "pydantic ~=2.13.4",
+    "python-dotenv ~=1.2.2",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+extend-select = ["I", "U"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.pytest_env]
+OPENAI_API_KEY = "sk-fake-openai-key"
+
+[tool.mypy]
+plugins = "pydantic.mypy"

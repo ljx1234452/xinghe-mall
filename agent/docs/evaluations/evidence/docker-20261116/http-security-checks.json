@@ -1,0 +1,13 @@
+{
+  "missing_origin_403": true,
+  "cross_origin_403": true,
+  "guest_session_200": true,
+  "guest_orders_401": true,
+  "wrong_password_401": true,
+  "empty_account_login_200": true,
+  "empty_account_orders": true,
+  "forged_identity_422": true,
+  "logout_200": true,
+  "orders_after_logout_401": true,
+  "gateway_matches_workspace": true
+}

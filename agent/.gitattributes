@@ -1,0 +1,8 @@
+# Frozen evaluation bytes must match manifest hashes on every platform.
+/data/evaluation/classic_web_v2/*.jsonl text eol=lf
+/data/evaluation/classic_web_v2/*.json text eol=lf
+/data/evaluation/classic_web_v2/README.md text eol=lf
+
+# Preserve verbatim model evidence, including Markdown line breaks, in generated HTML.
+/docs/evaluations/*/report.html text eol=lf whitespace=-blank-at-eol
+/docs/evaluations/*/results.json text eol=lf

@@ -1,0 +1,51 @@
+{
+  "passed": true,
+  "scope": "real Qwen Docker ticket draft and rejection; no approvals",
+  "turns": [
+    {
+      "token_events": 6,
+      "errors": [],
+      "tools": [
+        {
+          "name": "get_order_status",
+          "result": {
+            "ok": true,
+            "order_id": "ORD1003",
+            "status": "已签收",
+            "product_name": "定制鼠标垫",
+            "delivered_days_ago": 12,
+            "item_condition": "已拆封",
+            "data_source": "MySQL 演示业务数据"
+          }
+        }
+      ],
+      "answers": [
+        "我将为订单 ORD1003 创建物流咨询工单。\n\n",
+        "请核对工单内容后确认创建，或取消。"
+      ],
+      "done": true,
+      "first_token_ms": 2578,
+      "elapsed_ms": 3859,
+      "ticket_drafts": 1
+    },
+    {
+      "token_events": 8,
+      "errors": [],
+      "tools": [
+        {
+          "name": "create_support_ticket",
+          "result": {
+            "unparsed_content": "用户已取消本次创建工单请求，写入未执行。"
+          }
+        }
+      ],
+      "answers": [
+        "工单创建请求已被取消。如果您需要重新创建工单或有其他问题，请告诉我。"
+      ],
+      "ticket_drafts": 0,
+      "done": true,
+      "first_token_ms": 1125,
+      "elapsed_ms": 1453
+    }
+  ]
+}
