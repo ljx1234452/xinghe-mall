@@ -1,0 +1,22 @@
+.review-bar { border-bottom: 1px solid #e0e9f7; background: #eaf1fd; }
+.review-inner { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 13px; width: min(100% - 36px, 1140px); min-height: 53px; margin: auto; padding-block: 6px; }
+.preview-label { color: #274a83; font-size: 13px; font-weight: 700; }
+.review-switch { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid #cbd9ef; border-radius: 8px; background: #f5f8fd; }
+.review-switch button { min-height: 27px; padding: 2px 9px; border: 0; border-radius: 5px; color: #3b5277; background: transparent; font-size: 13px; white-space: nowrap; }
+.review-switch [aria-pressed="true"] { color: white; background: #2856bd; font-weight: 700; }
+.scenarios { position: relative; margin-left: auto; color: var(--deep); font-size: 13px; font-weight: 680; }
+.scenarios summary { min-height: 34px; display: list-item; padding: 6px 7px; cursor: pointer; }
+.scenario-actions { position: absolute; z-index: 2; inset: calc(100% + 4px) 0 auto auto; display: grid; width: 210px; padding: 8px; border: 1px solid var(--line); border-radius: 9px; background: white; box-shadow: 0 8px 26px #14274125; }
+.scenario-actions p { padding: 4px 7px 6px; }
+.scenario-actions button { padding: 7px; border: 0; border-radius: 5px; color: var(--ink); background: transparent; text-align: left; }
+.scenario-actions button:hover { background: #edf4ff; }
+.scenario-note { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px max(18px, calc((100% - 1140px) / 2)); color: #2e518a; background: #f7faff; border-bottom: 1px solid var(--line); font-size: 13px; }
+.scenario-note button { padding: 0 5px; font-size: 19px; }
+
+.example-actions { display: flex; flex-wrap: wrap; gap: 5px 14px; margin: 15px 0 5px; font-size: 13px; }
+
+@media (max-width: 390px) {
+  .review-inner { width: calc(100% - 24px); }
+  .review-inner { gap: 4px 7px; }
+  .review-switch button { padding-inline: 6px; }
+}

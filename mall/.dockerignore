@@ -1,0 +1,17 @@
+*
+!pom.xml
+!src/
+!src/**
+!frontend/
+!frontend/**
+**/.DS_Store
+**/.env
+**/.env.*
+**/*.env.local
+**/node_modules
+**/dist
+**/*.log
+**/*.key
+**/*.pem
+**/mysql.properties
+**/mysql-test.properties

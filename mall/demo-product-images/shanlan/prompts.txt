@@ -1,0 +1,14 @@
+ceramic-mug
+Use case: product-mockup. Asset type: product cover for Shanlan Goods demo catalog. One warm ivory sand-speckled glazed ceramic mug with rounded body and simple loop handle, viewed in three-quarter profile with the empty opening visible. Matte warm oatmeal plaster background and surface. Square photorealistic tabletop product photography, centered full object, ample padding for square thumbnails, soft directional window light, natural materials, clean composition, no text, no logo, no watermark.
+
+linen-coasters
+Use case: product-mockup. Asset type: product cover for Shanlan Goods demo catalog. Exactly two matching square natural oatmeal cotton-linen drink coasters with neatly sewn edges and no fringe, slightly overlapped diagonally, on light beige plaster. Both coasters clearly visible, no cups or other objects. Square photorealistic tabletop product photography, centered full object, ample padding for square thumbnails, soft directional window light, natural materials, clean composition, no text, no logo, no watermark.
+
+walnut-tray
+Use case: product-mockup. Asset type: product cover for Shanlan Goods demo catalog. One small rectangular solid walnut serving tray with rounded corners and a low raised rim, empty, photographed at a three-quarter angle on warm stone beige surface. Natural walnut grain clearly visible. Square photorealistic tabletop product photography, centered full object, ample padding for square thumbnails, soft directional window light, natural materials, clean composition, no text, no logo, no watermark.
+
+woven-basket
+Use case: product-mockup. Asset type: product cover for Shanlan Goods demo catalog. One small shallow rectangular natural rattan desktop storage basket, honey beige woven rattan with a rounded sturdy woven rim, empty and seen from slightly above on a warm stone surface. Square photorealistic tabletop product photography, centered full object, ample padding for square thumbnails, soft directional window light, natural materials, clean composition, no text, no logo, no watermark.
+
+rippled-glass
+Use case: product-mockup. Asset type: product cover for Shanlan Goods demo catalog. One clear vertical ripple-textured drinking tumbler with cylindrical profile and thick flat bottom, clean and empty on pale warm grey plaster. The glass and its refracted light are clearly defined. Square photorealistic tabletop product photography, centered full object, ample padding for square thumbnails, soft directional window light, natural materials, clean composition, no text, no logo, no watermark.
