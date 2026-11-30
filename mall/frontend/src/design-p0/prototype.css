@@ -1,0 +1,9 @@
+.scenario { position: relative; }
+.scenario .chevron { display: inline-block; width: 7px; height: 7px; margin-top: -3px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.scenario-popover { position: absolute; z-index: 5; top: calc(100% + 8px); right: 0; display: grid; width: 210px; max-width: calc(100vw - 28px); padding: 7px; border: 1px solid #d7e2f0; border-radius: 9px; background: var(--surface); box-shadow: 0 14px 30px #142a4d22; }
+.scenario-popover p { margin: 4px 8px; color: var(--muted); font-size: 12px; font-weight: 650; }
+.scenario-popover button { padding: 8px; border: 0; border-radius: 4px; color: var(--ink); background: transparent; font-size: 14px; text-align: left; }
+.scenario-popover button:hover, .scenario-popover button:focus-visible { color: var(--blue); background: #eef4ff; }
+.scenario-popover hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
+
+.login-options { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }

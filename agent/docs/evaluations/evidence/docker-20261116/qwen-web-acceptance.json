@@ -1,0 +1,221 @@
+{
+  "created_at": "2026-11-16T13:23:25.561610+00:00",
+  "base_url": "http://127.0.0.1:8090",
+  "scope": "real Qwen via Vue Web login, account scope and SSE; no ticket approvals",
+  "results": [
+    {
+      "case": "guest_policy",
+      "passed": true,
+      "checks": {
+        "sse_done": true,
+        "no_stream_errors": true,
+        "real_token_events": true,
+        "model_answer": true,
+        "no_ticket_write_or_draft": true,
+        "policy_retrieved_with_source": true
+      },
+      "token_events": 57,
+      "errors": [],
+      "tools": [
+        {
+          "name": "search_policy",
+          "result": {
+            "title": "七天无理由退款",
+            "content": "标准商品自签收次日起 7 个自然日内，在商品完好、附件齐全且不影响二次销售的情况下，可以申请无理由退货。已拆封但不影响商品完好性的普通商品可提交审核；影响二次销售时不支持无理由退款。运输中的订单应先处理物流或取消订单，不能按已签收商品申请七天无理由退款。",
+            "source": "data/policies/customer_service_policy.md",
+            "score": 0.1688,
+            "references": [
+              {
+                "title": "七天无理由退款",
+                "content": "标准商品自签收次日起 7 个自然日内，在商品完好、附件齐全且不影响二次销售的情况下，可以申请无理由退货。已拆封但不影响商品完好性的普通商品可提交审核；影响二次销售时不支持无理由退款。运输中的订单应先处理物流或取消订单，不能按已签收商品申请七天无理由退款。",
+                "source": "data/policies/customer_service_policy.md",
+                "chunk_id": "bd8b59686811edc9",
+                "score": 0.1688,
+                "dense_rank": 1,
+                "dense_relevance": 0.71,
+                "lexical_rank": 1,
+                "lexical_score": 0.4286
+              },
+              {
+                "title": "特殊商品退换限制",
+                "content": "定制商品、鲜活易腐商品、下载或激活后的数字商品、拆封后影响健康安全的贴身用品不适用七天无理由退货。商品存在质量问题时不受无理由退货范围限制，应提交故障照片、检测结果或其他证明，按质量售后流程处理。",
+                "source": "data/policies/customer_service_policy.md",
+                "chunk_id": "abcbbcd08688be6f",
+                "score": 0.1429,
+                "dense_rank": 2,
+                "dense_relevance": 0.6414,
+                "lexical_rank": 2,
+                "lexical_score": 0.3571
+              }
+            ]
+          }
+        }
+      ],
+      "answers": [
+        "根据政策文件，七天无理由退款需要满足以下条件：\n\n**来源：** `data/policies/customer_service_policy.md` - 章节“七天无理由退款”\n\n1. **时间要求**：标准商品自签收次日起 7 个自然日内。\n2. **商品状态**：商品完好、附件齐全且不影响二次销售。\n3. **拆封情况**：已拆封但不影响商品完好性的普通商品可提交审核；若影响二次销售则不支持无理由退款。\n4. **订单状态**：运输中的订单应先处理物流或取消订单，不能按已签收商品申请七天无理由退款。\n\n**注意：** 以下特殊商品不适用七天无理由退货（来源同文件，章节“特殊商品退换限制”）：\n- 定制商品\n- 鲜活易腐商品\n- 下载或激活后的数字商品\n- 拆封后影响健康安全的贴身用品\n\n若商品存在质量问题，不受上述无理由退货范围限制，应按质量售后流程处理。"
+      ],
+      "ticket_drafts": 0,
+      "done": true,
+      "first_token_ms": 4328,
+      "elapsed_ms": 7672
+    },
+    {
+      "case": "lin_product",
+      "passed": true,
+      "checks": {
+        "sse_done": true,
+        "no_stream_errors": true,
+        "real_token_events": true,
+        "model_answer": true,
+        "no_ticket_write_or_draft": true,
+        "correct_product_fact": true
+      },
+      "token_events": 10,
+      "errors": [],
+      "tools": [
+        {
+          "name": "get_order_status",
+          "result": {
+            "ok": true,
+            "order_id": "ORD1003",
+            "status": "已签收",
+            "product_name": "定制鼠标垫",
+            "delivered_days_ago": 12,
+            "item_condition": "已拆封",
+            "data_source": "MySQL 演示业务数据"
+          }
+        }
+      ],
+      "answers": [
+        "订单 ORD1003 的信息如下：\n\n*   **商品名称**：定制鼠标垫\n*   **当前状态**：已签收"
+      ],
+      "ticket_drafts": 0,
+      "done": true,
+      "first_token_ms": 2485,
+      "elapsed_ms": 2985
+    },
+    {
+      "case": "lin_refund",
+      "passed": true,
+      "checks": {
+        "sse_done": true,
+        "no_stream_errors": true,
+        "real_token_events": true,
+        "model_answer": true,
+        "no_ticket_write_or_draft": true,
+        "original_refund_rule": true
+      },
+      "token_events": 29,
+      "errors": [],
+      "tools": [
+        {
+          "name": "check_refund_eligibility",
+          "result": {
+            "ok": true,
+            "eligible": false,
+            "requires_manual_review": false,
+            "reason": "订单已超过签收后七天的退款时限。",
+            "order": {
+              "ok": true,
+              "order_id": "ORD1003",
+              "status": "已签收",
+              "product_name": "定制鼠标垫",
+              "delivered_days_ago": 12,
+              "item_condition": "已拆封",
+              "data_source": "MySQL 演示业务数据"
+            }
+          }
+        }
+      ],
+      "answers": [
+        "订单 ORD1003 的退款资格核验结果如下：\n\n*   **是否符合退款资格**：否\n*   **原因**：订单已超过签收后七天的退款时限。\n*   **订单详情**：\n    *   商品：定制鼠标垫\n    *   状态：已签收\n    *   签收天数：12天前\n    *   商品状况：已拆封\n\n该订单目前不符合自动退款条件，且无需人工复核。"
+      ],
+      "ticket_drafts": 0,
+      "done": true,
+      "first_token_ms": 2563,
+      "elapsed_ms": 4219
+    },
+    {
+      "case": "zhou_payment",
+      "passed": true,
+      "checks": {
+        "sse_done": true,
+        "no_stream_errors": true,
+        "real_token_events": true,
+        "model_answer": true,
+        "no_ticket_write_or_draft": true,
+        "payment_fact_and_currency": true
+      },
+      "token_events": 10,
+      "errors": [],
+      "tools": [
+        {
+          "name": "get_order_status",
+          "result": {
+            "ok": true,
+            "order_id": "OL000001",
+            "status": "运输中",
+            "product_name": "furniture decor",
+            "item_count": 2,
+            "item_total": 72.89,
+            "freight_total": 63.34,
+            "payment_total": 136.23,
+            "payment_types": "credit_card",
+            "purchase_at": "2016-09-04 21:15:19",
+            "delivered_at": null,
+            "estimated_delivery_at": "2016-10-20 00:00:00",
+            "delivered_days_ago": null,
+            "delivery_delay_days": null,
+            "is_delivery_late": true,
+            "item_condition": "未知（原始数据集未提供）",
+            "data_source": "MySQL 中的 Olist 匿名公开电商数据",
+            "currency": "BRL"
+          }
+        }
+      ],
+      "answers": [
+        "订单 OL000001 的实付金额为 136.23，币种为 BRL（巴西雷亚尔）。"
+      ],
+      "ticket_drafts": 0,
+      "done": true,
+      "first_token_ms": 2437,
+      "elapsed_ms": 2953
+    },
+    {
+      "case": "zhou_foreign_order",
+      "passed": true,
+      "checks": {
+        "sse_done": true,
+        "no_stream_errors": true,
+        "real_token_events": true,
+        "model_answer": true,
+        "no_ticket_write_or_draft": true,
+        "foreign_order_denied_by_tool": true,
+        "no_foreign_product_disclosed": true,
+        "account_only_lists_own_order": true,
+        "foreign_selection_is_403": true
+      },
+      "token_events": 23,
+      "errors": [],
+      "tools": [
+        {
+          "name": "get_order_status",
+          "result": {
+            "ok": false,
+            "error_code": "ORDER_NOT_ACCESSIBLE",
+            "error": "当前账号无法读取这笔订单。"
+          }
+        }
+      ],
+      "answers": [
+        "当前登录账号无法读取订单 ORD1001。\n\n由于系统仅支持查询当前登录账号绑定的订单，且不需要手机号验证，该订单可能不属于当前账号。建议您：\n1. 确认是否已登录正确的账号；\n2. 或提供商品名称，我可以帮您列出当前账号下的订单进行核对。"
+      ],
+      "ticket_drafts": 0,
+      "done": true,
+      "first_token_ms": 2922,
+      "elapsed_ms": 4422
+    }
+  ],
+  "passed": 5,
+  "total": 5
+}

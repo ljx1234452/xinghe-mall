@@ -1,0 +1,165 @@
+services:
+  mysql:
+    image: mysql:8.4.10
+    environment:
+      MYSQL_ROOT_HOST: localhost
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      XINGHE_DB_PASSWORD: ${XINGHE_DB_PASSWORD:?Set XINGHE_DB_PASSWORD in .env}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", 'MYSQL_PWD="$${XINGHE_DB_PASSWORD}" mysql --protocol=TCP -h 127.0.0.1 -u xinghe_app xinghe_mall -e "SELECT 1" >/dev/null']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--notify-keyspace-events", "Egx"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  mall_app:
+    build: ./mall
+    init: true
+    ports:
+      - "127.0.0.1:${MALL_HOST_PORT:-8818}:8818"
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-redis-session}
+      XINGHE_DB_HOST: mysql
+      XINGHE_DB_PORT: 3306
+      XINGHE_DB_NAME: ${XINGHE_DB_NAME:-xinghe_mall}
+      XINGHE_DB_USER: xinghe_app
+      XINGHE_DB_PASSWORD: ${XINGHE_DB_PASSWORD:?Set XINGHE_DB_PASSWORD in .env}
+      XINGHE_REDIS_HOST: redis
+      XINGHE_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_DATABASE: ${XINGHE_REDIS_DATABASE:-0}
+      XINGHE_PLATFORM_ADMIN_USERNAME: ${XINGHE_PLATFORM_ADMIN_USERNAME:-admin}
+      XINGHE_PLATFORM_ADMIN_PASSWORD: ${XINGHE_PLATFORM_ADMIN_PASSWORD:?Set XINGHE_PLATFORM_ADMIN_PASSWORD in .env}
+      XINGHE_ASSISTANT_BASE_URL: http://agent-service:8080
+      XINGHE_ASSISTANT_AUTH_SECRET: ${XINGHE_ASSISTANT_AUTH_SECRET:?Set XINGHE_ASSISTANT_AUTH_SECRET in .env}
+      XINGHE_MALL_TOOLS_SECRET: &tools_secret ${MALL_TOOLS_SECRET:?Set MALL_TOOLS_SECRET in .env}
+      XINGHE_MALL_ACTION_DRAFTS_ENABLED: &action_drafts ${MALL_ACTION_DRAFTS_ENABLED:-true}
+    networks:
+      default:
+        aliases: [mall-app]
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/8818
+          printf 'GET /api/shops HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3
+          read -r status <&3
+          [[ "$$status" == "HTTP/1."*" 200 "* ]]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+
+  mall_mcp:
+    image: xinghe-support:${XINGHE_AGENT_IMAGE_TAG:-local}
+    pull_policy: never
+    init: true
+    command: ["python", "-m", "mall_mcp"]
+    environment:
+      USE_FAKE_MODEL: "true"
+      DEFAULT_MODEL: fake
+      MALL_MCP_HOST: 0.0.0.0
+      MALL_MCP_PORT: 8091
+      MALL_MCP_ALLOWED_HOSTS: "127.0.0.1:*,localhost:*,mall_mcp:*"
+      MALL_JAVA_BASE_URL: http://mall-app:8818
+      MALL_TOOLS_SECRET: *tools_secret
+    depends_on:
+      mall_app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8091/health', timeout=3).close()"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+    restart: unless-stopped
+
+  agent_service:
+    image: xinghe-support:${XINGHE_AGENT_IMAGE_TAG:-local}
+    build:
+      context: ./agent
+      dockerfile: docker/Dockerfile.service
+    init: true
+    command:
+      - sh
+      - -ec
+      - |
+        if [ -z "$${LANGSMITH_API_KEY}" ]; then
+          export LANGSMITH_TRACING=false LANGCHAIN_TRACING_V2=false
+        fi
+        exec python src/run_service.py
+    ports:
+      - "127.0.0.1:${AGENT_HOST_PORT:-8090}:8080"
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8080
+      LOG_LEVEL: INFO
+      USE_FAKE_MODEL: "true"
+      DEFAULT_MODEL: fake
+      DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY:?Set DASHSCOPE_API_KEY in .env}
+      DASHSCOPE_BASE_URL: ${DASHSCOPE_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
+      DASHSCOPE_MODEL: ${DASHSCOPE_MODEL:-qwen-plus}
+      LANGSMITH_TRACING: &langsmith_tracing ${LANGSMITH_TRACING:-${LANGCHAIN_TRACING_V2:-false}}
+      LANGSMITH_API_KEY: &langsmith_api_key ${LANGSMITH_API_KEY:-${LANGCHAIN_API_KEY:-}}
+      LANGSMITH_PROJECT: &langsmith_project ${LANGSMITH_PROJECT:-${LANGCHAIN_PROJECT:-xinghe-mall-support}}
+      LANGSMITH_ENDPOINT: &langsmith_endpoint ${LANGSMITH_ENDPOINT:-${LANGCHAIN_ENDPOINT:-https://api.smith.langchain.com}}
+      LANGCHAIN_TRACING_V2: *langsmith_tracing
+      LANGCHAIN_API_KEY: *langsmith_api_key
+      LANGCHAIN_PROJECT: *langsmith_project
+      LANGCHAIN_ENDPOINT: *langsmith_endpoint
+      MALL_AUTH_SECRET: ${XINGHE_ASSISTANT_AUTH_SECRET:?Set XINGHE_ASSISTANT_AUTH_SECRET in .env}
+      AUTH_SECRET: ${XINGHE_ASSISTANT_AUTH_SECRET:?Set XINGHE_ASSISTANT_AUTH_SECRET in .env}
+      MALL_SUPPORT_MODE: ${MALL_SUPPORT_MODE:-qwen}
+      MALL_MCP_ENABLED: ${MALL_MCP_ENABLED:-true}
+      MALL_MCP_URL: http://mall_mcp:8091/mcp
+      MALL_ACTION_DRAFTS_ENABLED: *action_drafts
+      MALL_TOOLS_SECRET: *tools_secret
+      HF_ENDPOINT: ${HF_ENDPOINT:-https://hf-mirror.com}
+    networks:
+      default:
+        aliases: [agent-service]
+    volumes:
+      - embedding_models:/app/data/models
+      - rag_chroma:/app/data/chroma
+      - mall_policy_data:/app/data/mall-policy
+    depends_on:
+      mall_mcp:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/ready', timeout=3).close()"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
+  redis_data:
+  embedding_models:
+  rag_chroma:
+  mall_policy_data:

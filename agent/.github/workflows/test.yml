@@ -1,0 +1,115 @@
+name: Build and test
+
+on:
+  push:
+    branches: [ "main", "qwen-v2" ]
+  pull_request:
+    branches: [ "main", "qwen-v2" ]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test-python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"]
+
+    steps:
+    - uses: actions/checkout@v7
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v6
+      with:
+        python-version: ${{ matrix.python-version }}
+    - name: Install uv
+      uses: astral-sh/setup-uv@v8.2.0
+      with:
+        version: "0.11.26"
+    - name: Install dependencies with uv
+      run: |
+        uv sync --frozen
+      env:
+        UV_SYSTEM_PYTHON: 1
+    - name: Lint and format with ruff
+      run: |
+        uv run ruff format --check
+        uv run ruff check --output-format github
+
+    - name: Run mypy
+      run: |
+        uv run mypy src/
+
+    - name: Test with pytest
+      run: |
+        uv run pytest --cov=src/ --cov-report=xml
+
+    - name: Upload coverage reports to Codecov
+      uses: codecov/codecov-action@v7
+      with:
+        token: ${{ secrets.CODECOV_TOKEN }}
+
+  test-docker:
+    runs-on: ubuntu-latest
+
+    services:
+      dind:
+        image: docker:dind
+        ports:
+          - 2375:2375
+        options: >-
+          --privileged
+          --health-cmd "docker info"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+        with:
+          driver-opts: network=host
+
+      - name: Build service image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: false
+          load: true
+          provenance: false
+          tags: agent-service-toolkit.service:${{ github.sha }}
+          file: docker/Dockerfile.service
+
+      - name: Start service container
+        run: |
+          docker run -d --name service-container --network host \
+            -e USE_FAKE_MODEL=true \
+            -e MALL_SUPPORT_MODE=mock \
+            -e PORT=8090 \
+            agent-service-toolkit.service:${{ github.sha }}
+
+      - name: Confirm service starts correctly
+        run: |
+          timeout 30 bash -c '
+            while ! curl --fail --silent http://127.0.0.1:8090/ready; do
+              echo "Waiting for service to be ready..."
+              docker logs service-container
+              sleep 2
+            done
+          '
+
+      - name: Verify storefront and removed demo routes
+        run: |
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8090/internal/mall/chat)" = 401
+          for path in / /web/status /info /database/tables; do
+            test "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8090$path")" = 404
+          done
+
+      - name: Clean up containers
+        if: always()
+        run: |
+          docker stop service-container || true
+          docker rm service-container || true

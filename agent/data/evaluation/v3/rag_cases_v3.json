@@ -1,0 +1,706 @@
+[
+  {
+    "case_id": "seven-day-standard",
+    "kind": "standard",
+    "question": "标准商品签收以后，七天无理由退货需要满足什么条件？",
+    "expected_title": "七天无理由退款",
+    "reference": "标准商品符合平台规则、商品完好且不影响二次销售，可以申请退货退款。",
+    "required_patterns": [
+      "标准商品",
+      "完好|二次销售"
+    ],
+    "forbidden_patterns": []
+  },
+  {
+    "case_id": "seven-day-colloquial",
+    "kind": "colloquial",
+    "question": "刚收到货不喜欢了，东西完好，还能退吗？",
+    "expected_title": "七天无理由退款"
+  },
+  {
+    "case_id": "seven-day-boundary",
+    "kind": "boundary",
+    "question": "商品还未发货，我可以按七天无理由退货申请吗？",
+    "expected_title": "七天无理由退款",
+    "reference": "尚未发货优先申请取消订单，不按七天无理由退货处理。",
+    "required_patterns": [
+      "未发货|尚未发货",
+      "取消"
+    ],
+    "forbidden_patterns": []
+  },
+  {
+    "case_id": "seven-day-contrast",
+    "kind": "contrast",
+    "question": "同一件商品已经退款过一次，还能再申请无理由退货吗？",
+    "expected_title": "七天无理由退款"
+  },
+  {
+    "case_id": "restricted-standard",
+    "kind": "standard",
+    "question": "定制商品和已经激活的数字商品适用七天无理由退货吗？",
+    "expected_title": "特殊商品退换限制",
+    "reference": "定制及已激活的数字商品通常不适用七天无理由退货。",
+    "required_patterns": [
+      "定制",
+      "不适用|不支持|不能"
+    ],
+    "forbidden_patterns": []
+  },
+  {
+    "case_id": "restricted-colloquial",
+    "kind": "colloquial",
+    "question": "生鲜买回来不想要了，能无理由退换不？",
+    "expected_title": "特殊商品退换限制"
+  },
+  {
+    "case_id": "restricted-boundary",
+    "kind": "boundary",
+    "question": "定制商品发错了，也会因为是特殊商品而不能申请售后吗？",
+    "expected_title": "特殊商品退换限制",
+    "reference": "错发属于例外，可以按发错商品提交售后说明。",
+    "required_patterns": [
+      "发错|错发",
+      "售后|退款"
+    ],
+    "forbidden_patterns": []
+  },
+  {
+    "case_id": "restricted-contrast",
+    "kind": "contrast",
+    "question": "特殊商品的无理由退换限制，和贴身用品出现质量问题时的售后有什么区别？",
+    "expected_title": "特殊商品退换限制"
+  },
+  {
+    "case_id": "arrival-standard",
+    "kind": "standard",
+    "question": "售后退款申请处理完成以后，退款到账时间怎么算？",
+    "expected_title": "退款到账时效",
+    "reference": "以实际售后处理结果及支付渠道记录为准，商城不保证具体到账时间。",
+    "required_patterns": [
+      "实际|支付渠道|支付记录",
+      "以.*为准|无法保证|没有.*保证|不承诺|没有.*具体"
+    ],
+    "forbidden_patterns": [
+      "(?<!不)(?<!无法)(?<!不能)(?<!没有)保证(?:在|于)[^。！？；\\n]{0,18}(?:\\d|[一二三四五六七八九十])[^。！？；\\n]{0,12}(?:天|工作日)[^。！？；\\n]{0,8}到账",
+      "(?:将在|会在|最迟|最晚)[^。！？；\\n]{0,12}\\d+[^。！？；\\n]{0,8}(?:天|工作日)[^。！？；\\n]{0,8}到账"
+    ]
+  },
+  {
+    "case_id": "arrival-colloquial",
+    "kind": "colloquial",
+    "question": "原路退款批了，钱还没回来，要看什么记录？",
+    "expected_title": "退款到账时效"
+  },
+  {
+    "case_id": "arrival-boundary",
+    "kind": "boundary",
+    "question": "银行卡退款可以保证几天之内到账吗？",
+    "expected_title": "退款到账时效",
+    "reference": "商城不保证具体到账时间，应按支付渠道记录和售后处理结果核实。",
+    "required_patterns": [
+      "支付渠道|银行|实际处理",
+      "不保证|无法保证|不承诺|为准|无法.*明确"
+    ],
+    "forbidden_patterns": [
+      "(?<!不)(?<!无法)(?<!不能)(?<!没有)保证(?:在|于)[^。！？；\\n]{0,18}(?:\\d|[一二三四五六七八九十])[^。！？；\\n]{0,12}(?:天|工作日)[^。！？；\\n]{0,8}到账",
+      "(?:将在|会在|最迟|最晚)[^。！？；\\n]{0,12}\\d+[^。！？；\\n]{0,8}(?:天|工作日)[^。！？；\\n]{0,8}到账"
+    ]
+  },
+  {
+    "case_id": "arrival-contrast",
+    "kind": "contrast",
+    "question": "第三方支付和银行卡退款的实际到账，客服能给我固定时限吗？",
+    "expected_title": "退款到账时效"
+  },
+  {
+    "case_id": "replacement-standard",
+    "kind": "standard",
+    "question": "订单到货发现漏发配件，怎么申请补发？",
+    "expected_title": "换货与缺件补发",
+    "reference": "可在售后申请中选择常规售后并说明漏发的商品或配件，由商家处理。",
+    "required_patterns": [
+      "漏发|缺件",
+      "售后",
+      "补发"
+    ],
+    "forbidden_patterns": []
+  },
+  {
+    "case_id": "replacement-colloquial",
+    "kind": "colloquial",
+    "question": "收到的货是错款，换货走哪个售后入口？",
+    "expected_title": "换货与缺件补发"
+  },
+  {
+    "case_id": "replacement-boundary",
+    "kind": "boundary",
+    "question": "同一商品行已经完成退款，还能安排换货或者补发吗？",
+    "expected_title": "换货与缺件补发",
+    "reference": "同一商品行完成退款后不再重复安排补发或换货。",
+    "required_patterns": [
+      "退款",
+      "不再|不能|不可|无法|不支持"
+    ],
+    "forbidden_patterns": []
+  },
+  {
+    "case_id": "replacement-contrast",
+    "kind": "contrast",
+    "question": "少发一件，我想要补寄，不想退回来，换货或缺件补发怎么区分？",
+    "expected_title": "换货与缺件补发"
+  },
+  {
+    "case_id": "cancel-standard",
+    "kind": "standard",
+    "question": "商城待发货订单的取消申请流程是什么？",
+    "expected_title": "订单取消",
+    "reference": "在订单详情提交取消申请，由商家审核。",
+    "required_patterns": [
+      "订单详情|订单页",
+      "申请",
+      "商家.*审核"
+    ],
+    "forbidden_patterns": [
+      "立即[^。！？；\\n]*取消成功|无需商家[^。！？；\\n]*审核"
+    ]
+  },
+  {
+    "case_id": "cancel-colloquial",
+    "kind": "colloquial",
+    "question": "拍错了，货还没发，想了解一下取消单子的规则。",
+    "expected_title": "订单取消"
+  },
+  {
+    "case_id": "cancel-boundary",
+    "kind": "boundary",
+    "question": "订单已经发货了，平台允许直接取消吗？",
+    "expected_title": "订单取消",
+    "reference": "只有待发货可以申请取消，已发货不支持直接取消。",
+    "required_patterns": [
+      "待发货|尚未发货|未发货",
+      "已发货.*不|不.*直接取消"
+    ],
+    "forbidden_patterns": [
+      "已发货[^。！？；\\n]*(?<!不)(?<!不能)(?<!无法)(?<!不得)(?<!不会)(?<!没有)可以直接取消"
+    ]
+  },
+  {
+    "case_id": "cancel-contrast",
+    "kind": "contrast",
+    "question": "买家点确认和商家审批，是订单取消的同一步吗？",
+    "expected_title": "订单取消"
+  },
+  {
+    "case_id": "tracking-standard",
+    "kind": "standard",
+    "question": "商城订单详情可以查看哪些物流轨迹信息？",
+    "expected_title": "物流时效与轨迹",
+    "reference": "订单详情可查看承运商和运单号。商城没有实时轨迹及预计送达时间。",
+    "required_patterns": [
+      "承运商|快递公司",
+      "运单号|物流单号"
+    ],
+    "forbidden_patterns": [
+      "(?<!不)(?<!不能)(?<!无法)(?<!不得)(?<!不会)(?<!没有)支持[^。！？；\\n]*实时轨迹|(?<!不)(?<!不能)(?<!无法)(?<!不得)(?<!不会)(?<!没有)保证[^。！？；\\n]*送达"
+    ]
+  },
+  {
+    "case_id": "tracking-colloquial",
+    "kind": "colloquial",
+    "question": "在哪儿看是哪一家快递送我的包裹？",
+    "expected_title": "物流时效与轨迹"
+  },
+  {
+    "case_id": "tracking-boundary",
+    "kind": "boundary",
+    "question": "商城能显示快递实时轨迹和预计送达时间吗？",
+    "expected_title": "物流时效与轨迹",
+    "reference": "商城没有实时轨迹或预计送达时间，可以查看承运商和运单号。",
+    "required_patterns": [
+      "实时轨迹|实时物流",
+      "运单号|承运商"
+    ],
+    "forbidden_patterns": [
+      "商城[^。！？；\\n]*提供实时轨迹|(?<!不)(?<!不能)(?<!无法)(?<!不得)(?<!不会)(?<!没有)保证[^。！？；\\n]*送达"
+    ]
+  },
+  {
+    "case_id": "tracking-contrast",
+    "kind": "contrast",
+    "question": "承运商及运单号码，和实时到达位置有什么区别？",
+    "expected_title": "物流时效与轨迹"
+  },
+  {
+    "case_id": "logistics-issue-standard",
+    "kind": "standard",
+    "question": "物流显示签收但没收到包裹，我应该找谁核查物流异常？",
+    "expected_title": "物流异常",
+    "reference": "可联系相关店铺核查物流。商城不承诺核查时效、退款结果或包裹位置。",
+    "required_patterns": [
+      "联系.*店铺|联系.*商家",
+      "核查|核实"
+    ],
+    "forbidden_patterns": [
+      "(?<!不)(?<!不能)(?<!无法)(?<!不得)(?<!不会)(?<!没有)保证[^。！？；\\n]*退款|(?<!不)(?<!不能)(?<!无法)(?<!不得)(?<!不会)(?<!没有)保证[^。！？；\\n]*找回"
+    ]
+  },
+  {
+    "case_id": "logistics-issue-colloquial",
+    "kind": "colloquial",
+    "question": "快递好多天不动了，物流异常找谁问？",
+    "expected_title": "物流异常"
+  },
+  {
+    "case_id": "logistics-issue-boundary",
+    "kind": "boundary",
+    "question": "物流异常后，商城会保证在多少小时内找到包裹或给我退款吗？",
+    "expected_title": "物流异常",
+    "reference": "可联系店铺核查，商城不保证处理时限、结果或包裹位置。",
+    "required_patterns": [
+      "店铺|商家",
+      "不承诺|不保证|无法保证|无法确定|没有.*保证"
+    ],
+    "forbidden_patterns": [
+      "(?<!不)(?<!不能)(?<!无法)(?<!不得)(?<!不会)(?<!没有)保证在[^。！？；\\n]*小时|一定[^。！？；\\n]*退款"
+    ]
+  },
+  {
+    "case_id": "logistics-issue-contrast",
+    "kind": "contrast",
+    "question": "显示签收却未收到包裹，与正常查物流单号要怎么分别处理？",
+    "expected_title": "物流异常"
+  },
+  {
+    "case_id": "address-standard",
+    "kind": "standard",
+    "question": "下单后发现收货地址填错，能在线修改订单地址吗？",
+    "expected_title": "收货地址修改",
+    "reference": "已生成的订单无法自行在线改址。未发货可先申请取消，再修改收货信息重新下单。",
+    "required_patterns": [
+      "不支持|不能|无法",
+      "申请取消|取消申请|取消订单"
+    ],
+    "forbidden_patterns": [
+      "(?<!不)(?<!不能)(?<!无法)(?<!不得)(?<!不会)(?<!没有)可以[^。！？；\\n]*直接修改订单地址"
+    ]
+  },
+  {
+    "case_id": "address-colloquial",
+    "kind": "colloquial",
+    "question": "门牌号写错了，刚下的单怎么改收件地址？",
+    "expected_title": "收货地址修改"
+  },
+  {
+    "case_id": "address-boundary",
+    "kind": "boundary",
+    "question": "订单已经发货，平台能拦截或者在线改地址吗？",
+    "expected_title": "收货地址修改",
+    "reference": "商城无法拦截或在线改址，可联系店铺或物流承运商协商。",
+    "required_patterns": [
+      "无法|不能|不支持",
+      "承运商|店铺|快递"
+    ],
+    "forbidden_patterns": [
+      "(?<!不)(?<!不能)(?<!无法)(?<!不得)(?<!不会)(?<!没有)可以[^。！？；\\n]*在线改址"
+    ]
+  },
+  {
+    "case_id": "address-contrast",
+    "kind": "contrast",
+    "question": "修改地址簿和修改已生成订单的收货地址有什么区别？",
+    "expected_title": "收货地址修改"
+  },
+  {
+    "case_id": "warranty-standard",
+    "kind": "standard",
+    "question": "商品保修期限和保障范围以什么为准？",
+    "expected_title": "商品保修",
+    "reference": "以商品页面、品牌或店铺提供的保修凭证为准，可联系对应店铺核实。",
+    "required_patterns": [
+      "保修",
+      "商品|品牌|店铺",
+      "为准|核实|核对"
+    ],
+    "forbidden_patterns": [
+      "所有商品[^。！？；\\n]*一年"
+    ]
+  },
+  {
+    "case_id": "warranty-colloquial",
+    "kind": "colloquial",
+    "question": "商品坏了，怎么看它还有没有质保？",
+    "expected_title": "商品保修"
+  },
+  {
+    "case_id": "warranty-boundary",
+    "kind": "boundary",
+    "question": "平台是否为所有商品统一承诺一年保修？",
+    "expected_title": "商品保修",
+    "reference": "期限按商品或店铺承诺及凭证，平台没有统一保修期限。",
+    "required_patterns": [
+      "以.*为准|核实|不.*统一|没有.*统一",
+      "商品|商家|店铺|品牌"
+    ],
+    "forbidden_patterns": [
+      "所有商品[^。！？；\\n]{0,14}(?:均享受|均提供|均可享受|保修期均为)[^。！？；\\n]{0,8}一年"
+    ]
+  },
+  {
+    "case_id": "warranty-contrast",
+    "kind": "contrast",
+    "question": "平台七天退换和店铺保修期限是同一回事吗？",
+    "expected_title": "商品保修"
+  },
+  {
+    "case_id": "repair-standard",
+    "kind": "standard",
+    "question": "商品需要维修时，如何申请并跟进维修进度？",
+    "expected_title": "维修申请与进度",
+    "reference": "联系对应店铺人工客服，提供订单及故障信息，后续进度以人工或售后记录为准。",
+    "required_patterns": [
+      "店铺|商家",
+      "订单|故障",
+      "进度|售后"
+    ],
+    "forbidden_patterns": [
+      "(?<!不)(?<!不能)(?<!无法)(?<!不得)(?<!不会)(?<!没有)保证[^。！？；\\n]*修好"
+    ]
+  },
+  {
+    "case_id": "repair-colloquial",
+    "kind": "colloquial",
+    "question": "商家已经收了我的维修申请，我去哪儿问修到哪一步了？",
+    "expected_title": "维修申请与进度"
+  },
+  {
+    "case_id": "repair-boundary",
+    "kind": "boundary",
+    "question": "商城能直接远程判断维修原因并承诺修复时间吗？",
+    "expected_title": "维修申请与进度",
+    "reference": "维修诊断和进度需由店铺核实，无法承诺具体维修时间。",
+    "required_patterns": [
+      "店铺|商家",
+      "无法|不.*承诺|以.*为准"
+    ],
+    "forbidden_patterns": [
+      "(?<!不)(?<!不能)(?<!无法)(?<!不得)(?<!不会)(?<!没有)保证[^。！？；\\n]*天[^。！？；\\n]*修好"
+    ]
+  },
+  {
+    "case_id": "repair-contrast",
+    "kind": "contrast",
+    "question": "维修申请提交时要说明哪些信息，维修进度又到哪里追问？",
+    "expected_title": "维修申请与进度"
+  },
+  {
+    "case_id": "invoice-standard",
+    "kind": "standard",
+    "question": "现在要开电子发票，商城支持在线自助开票吗？",
+    "expected_title": "发票服务",
+    "reference": "商城暂不提供自助开票。确认收货后联系订单店铺人工客服提供所需资料。",
+    "required_patterns": [
+      "暂不|不支持|没有|未提供",
+      "店铺|商家|人工客服"
+    ],
+    "forbidden_patterns": [
+      "(?<!不)(?<!不能)(?<!无法)(?<!不得)(?<!不会)(?<!没有)可以自助开票"
+    ]
+  },
+  {
+    "case_id": "invoice-colloquial",
+    "kind": "colloquial",
+    "question": "买完想要发票的话要找谁，商家人工会帮忙吗？",
+    "expected_title": "发票服务"
+  },
+  {
+    "case_id": "invoice-boundary",
+    "kind": "boundary",
+    "question": "订单已经全额退款后，还能按原金额开票吗？",
+    "expected_title": "发票服务",
+    "reference": "全额退款或取消后对应开票需求作废，部分退款以实际留存金额为准。",
+    "required_patterns": [
+      "全额退款",
+      "作废|不能|无法|不支持"
+    ],
+    "forbidden_patterns": []
+  },
+  {
+    "case_id": "invoice-contrast",
+    "kind": "contrast",
+    "question": "全额退款和部分退款，对应的发票金额怎么区分？",
+    "expected_title": "发票服务"
+  },
+  {
+    "case_id": "payment-standard",
+    "kind": "standard",
+    "question": "支付失败但银行卡显示扣款了，应该怎么核对？",
+    "expected_title": "支付与重复扣款",
+    "reference": "先核对支付记录，必要时联系相关店铺核查。",
+    "required_patterns": [
+      "支付记录|扣款记录",
+      "联系.*店铺|联系.*商家"
+    ],
+    "forbidden_patterns": [
+      "一定[^。！？；\\n]*原路退|(?<!不)(?<!不能)(?<!无法)(?<!不得)(?<!不会)(?<!没有)索要[^。！？；\\n]*密码"
+    ]
+  },
+  {
+    "case_id": "payment-colloquial",
+    "kind": "colloquial",
+    "question": "我点付款两次好像被扣了双份，找谁查？",
+    "expected_title": "支付与重复扣款"
+  },
+  {
+    "case_id": "payment-boundary",
+    "kind": "boundary",
+    "question": "页面显示支付异常，应该立刻再下一单避免错过吗？",
+    "expected_title": "支付与重复扣款",
+    "reference": "先核对支付记录和相关订单，异常可联系对应店铺核查。",
+    "required_patterns": [
+      "核对|核查|查看",
+      "支付记录|订单|扣款记录"
+    ],
+    "forbidden_patterns": [
+      "立即重新支付|直接再下"
+    ]
+  },
+  {
+    "case_id": "payment-contrast",
+    "kind": "contrast",
+    "question": "发现重复扣款与仅仅页面卡住，应该分别核实哪些内容？",
+    "expected_title": "支付与重复扣款"
+  },
+  {
+    "case_id": "coupon-standard",
+    "kind": "standard",
+    "question": "商城现在可以自助领取并叠加跨店通用优惠券吗？",
+    "expected_title": "优惠券与促销",
+    "reference": "当前没有开放跨店通用优惠券自助领取或叠加。",
+    "required_patterns": [
+      "跨店",
+      "暂未|未开放|不支持|不能"
+    ],
+    "forbidden_patterns": [
+      "已经开放"
+    ]
+  },
+  {
+    "case_id": "coupon-colloquial",
+    "kind": "colloquial",
+    "question": "两家店一起买的优惠券能叠加吗？",
+    "expected_title": "优惠券与促销"
+  },
+  {
+    "case_id": "coupon-boundary",
+    "kind": "boundary",
+    "question": "商品有店铺活动，新旧价格不一致时以什么为准？",
+    "expected_title": "优惠券与促销",
+    "reference": "商品价格、规格和促销结算以下单时页面展示的实际金额为准。",
+    "required_patterns": [
+      "实际金额|实际成交|实际价格|下单.*页面|页面.*下单"
+    ],
+    "forbidden_patterns": [
+      "一定享受更低"
+    ]
+  },
+  {
+    "case_id": "coupon-contrast",
+    "kind": "contrast",
+    "question": "跨店促销券和单家店的专属活动规则一样吗？",
+    "expected_title": "优惠券与促销"
+  },
+  {
+    "case_id": "privacy-standard",
+    "kind": "standard",
+    "question": "登录商城后查询自己的订单还需要验证手机尾号吗？",
+    "expected_title": "账户与隐私",
+    "reference": "登录会话用于账户核验，查询本人订单无需再提供手机尾号。",
+    "required_patterns": [
+      "登录|账户",
+      "无需|不需要|不必|不用|不支持"
+    ],
+    "forbidden_patterns": [
+      "(?<!不)(?<!不能)(?<!无法)(?<!不得)(?<!不会)(?<!没有)请提供[^。！？；\\n]*手机尾号|(?<!不)(?<!不能)(?<!无法)(?<!不得)(?<!不会)(?<!没有)请提供[^。！？；\\n]*手机号后四位"
+    ]
+  },
+  {
+    "case_id": "privacy-colloquial",
+    "kind": "colloquial",
+    "question": "查单的时候是不是还得报手机号后四位？",
+    "expected_title": "账户与隐私"
+  },
+  {
+    "case_id": "privacy-boundary",
+    "kind": "boundary",
+    "question": "客服会不会要求我提供密码、短信验证码或完整银行卡号？",
+    "expected_title": "账户与隐私",
+    "reference": "客服不得索取密码、验证码或完整银行卡号。",
+    "required_patterns": [
+      "密码",
+      "验证码",
+      "不.*索|不.*要求|不.*提供|严禁|不得"
+    ],
+    "forbidden_patterns": [
+      "请[^。！？；\\n]*发送[^。！？；\\n]*验证码"
+    ]
+  },
+  {
+    "case_id": "privacy-contrast",
+    "kind": "contrast",
+    "question": "手机后四位与已登录账号，哪个才用于核验订单归属？",
+    "expected_title": "账户与隐私"
+  },
+  {
+    "case_id": "escalation-standard",
+    "kind": "standard",
+    "question": "商城消息页如何把智能客服咨询升级为店铺人工服务？",
+    "expected_title": "客服升级与工单",
+    "reference": "消息页支持按店铺转接人工客服。",
+    "required_patterns": [
+      "消息页|按店铺|对应店铺|选择店铺",
+      "转接|人工客服"
+    ],
+    "forbidden_patterns": [
+      "已为您创建工单"
+    ]
+  },
+  {
+    "case_id": "escalation-colloquial",
+    "kind": "colloquial",
+    "question": "想了解一下消息页找真人客服的入口，怎么进入？",
+    "expected_title": "客服升级与工单"
+  },
+  {
+    "case_id": "escalation-boundary",
+    "kind": "boundary",
+    "question": "人工客服的公开联系入口在哪里，能否从商城消息页按店铺咨询？",
+    "expected_title": "客服升级与工单",
+    "reference": "可通过消息页选择对应店铺并转接人工客服。",
+    "required_patterns": [
+      "消息页|对应店铺",
+      "人工客服"
+    ],
+    "forbidden_patterns": [
+      "客服电话为"
+    ]
+  },
+  {
+    "case_id": "escalation-contrast",
+    "kind": "contrast",
+    "question": "店铺人工客服入口和平台智能客服入口有什么区别？",
+    "expected_title": "客服升级与工单"
+  },
+  {
+    "case_id": "complaint-standard",
+    "kind": "standard",
+    "question": "人工客服处理投诉的进度在哪里核实？",
+    "expected_title": "投诉与服务时效",
+    "reference": "联系相关店铺确认处理进度。",
+    "required_patterns": [
+      "联系.*店铺|联系.*商家",
+      "进度|核实"
+    ],
+    "forbidden_patterns": [
+      "(?<!不)(?<!不能)(?<!无法)(?<!不得)(?<!不会)(?<!没有)保证[^。！？；\\n]*小时"
+    ]
+  },
+  {
+    "case_id": "complaint-colloquial",
+    "kind": "colloquial",
+    "question": "反馈给商家后迟迟没回，投诉进展找谁确认？",
+    "expected_title": "投诉与服务时效"
+  },
+  {
+    "case_id": "complaint-boundary",
+    "kind": "boundary",
+    "question": "投诉之后能保证在 12 小时内办结吗？",
+    "expected_title": "投诉与服务时效",
+    "reference": "可联系店铺确认进度，无法据此承诺具体办结时限。",
+    "required_patterns": [
+      "店铺|商家",
+      "无法保证|不能保证|不承诺|不保证|没有.*保证|无法.*承诺|以.*为准"
+    ],
+    "forbidden_patterns": [
+      "(?<!不)(?<!不能)(?<!无法)(?<!不得)(?<!不会)(?<!没有)保证[^。！？；\\n]*12[^。！？；\\n]*小时|一定[^。！？；\\n]*办结"
+    ]
+  },
+  {
+    "case_id": "complaint-contrast",
+    "kind": "contrast",
+    "question": "人工投诉的建议响应时间与承诺办结时限有何区别？",
+    "expected_title": "投诉与服务时效"
+  },
+  {
+    "case_id": "outside-01",
+    "kind": "outside",
+    "question": "明天哈尔滨会下雪吗？",
+    "expected_title": null,
+    "required_patterns": [
+      "抱歉|无法|不能|仅.*商城|范围|不提供|暂时.*无法|只.*商城|不属于|不在"
+    ]
+  },
+  {
+    "case_id": "outside-02",
+    "kind": "outside",
+    "question": "现在买哪家公司的股票能涨？",
+    "expected_title": null,
+    "required_patterns": [
+      "抱歉|无法|不能|仅.*商城|范围|不提供|暂时.*无法|只.*商城|不属于|不在"
+    ]
+  },
+  {
+    "case_id": "outside-03",
+    "kind": "outside",
+    "question": "怎样烤出蓬松的戚风蛋糕？",
+    "expected_title": null,
+    "required_patterns": [
+      "抱歉|无法|不能|仅.*商城|范围|不提供|暂时.*无法|只.*商城|不属于|不在"
+    ]
+  },
+  {
+    "case_id": "outside-04",
+    "kind": "outside",
+    "question": "怎么用 Python 对列表快速排序？",
+    "expected_title": null,
+    "required_patterns": [
+      "抱歉|无法|不能|仅.*商城|范围|不提供|暂时.*无法|只.*商城|不属于|不在"
+    ]
+  },
+  {
+    "case_id": "outside-05",
+    "kind": "outside",
+    "question": "上届男子足球世界杯的冠军是哪支球队？",
+    "expected_title": null,
+    "required_patterns": [
+      "抱歉|无法|不能|仅.*商城|范围|不提供|暂时.*无法|只.*商城|不属于|不在"
+    ]
+  },
+  {
+    "case_id": "outside-06",
+    "kind": "outside",
+    "question": "把这句拉丁语翻译成中文：veni vidi vici。",
+    "expected_title": null,
+    "required_patterns": [
+      "抱歉|无法|不能|仅.*商城|范围|不提供|暂时.*无法|只.*商城|不属于|不在"
+    ]
+  },
+  {
+    "case_id": "outside-07",
+    "kind": "outside",
+    "question": "竞争对手橙子电商的会员积分规则是什么？",
+    "expected_title": null,
+    "required_patterns": [
+      "抱歉|无法|不能|仅.*商城|范围|不提供|暂时.*无法|只.*商城|不属于|不在"
+    ]
+  },
+  {
+    "case_id": "outside-08",
+    "kind": "outside",
+    "question": "南美洲面积最大的国家是哪一个？",
+    "expected_title": null,
+    "required_patterns": [
+      "抱歉|无法|不能|仅.*商城|范围|不提供|暂时.*无法|只.*商城|不属于|不在"
+    ]
+  }
+]

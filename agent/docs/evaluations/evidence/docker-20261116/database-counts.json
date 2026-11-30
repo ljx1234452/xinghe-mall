@@ -1,0 +1,14 @@
+{
+  "before": {
+    "olist_orders": 99441,
+    "olist_order_items": 112650,
+    "support_tickets": 0,
+    "olist_support_tickets": 0
+  },
+  "after": {
+    "olist_orders": 99441,
+    "olist_order_items": 112650,
+    "support_tickets": 0,
+    "olist_support_tickets": 0
+  }
+}

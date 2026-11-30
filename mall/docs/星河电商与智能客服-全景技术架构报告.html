@@ -1,0 +1,2082 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>星河电商与智能客服 · 全景技术架构报告</title>
+<style>
+  :root {
+    --bg: #f4f7fb;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --surface-blue: #eff6ff;
+    --border: #dce5f1;
+    --border-strong: #bfd0e6;
+    --text: #0f172a;
+    --text-2: #334155;
+    --muted: #64748b;
+    --blue: #1d4ed8;
+    --blue-bright: #2563eb;
+    --blue-deep: #1e3a8a;
+    --blue-soft: #dbeafe;
+    --cyan: #0284c7;
+    --teal: #0f766e;
+    --teal-soft: #ccfbf1;
+    --amber: #b45309;
+    --amber-soft: #fef3c7;
+    --red: #b91c1c;
+    --red-soft: #fee2e2;
+    --purple: #6d28d9;
+    --purple-soft: #ede9fe;
+    --code-bg: #f1f5f9;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 6px 20px rgba(30, 58, 138, 0.07);
+    --radius: 10px;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --header-h: 92px;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: calc(var(--header-h) + 18px); }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Topbar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+  }
+  .topbar-main {
+    max-width: 1560px;
+    margin: 0 auto;
+    padding: 10px 20px 6px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .brand-mark {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #1d4ed8, #0284c7);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: -0.5px;
+    flex-shrink: 0;
+  }
+  .brand h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 750;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .brand-sub {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .search-wrap {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 320px;
+    max-width: 480px;
+  }
+  .search-box {
+    position: relative;
+    flex: 1;
+  }
+  .search-box input {
+    width: 100%;
+    height: 34px;
+    padding: 0 76px 0 32px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+  }
+  .search-box input:focus {
+    background: #fff;
+    border-color: var(--blue-bright);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+  }
+  .search-icon {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    font-size: 13px;
+    pointer-events: none;
+  }
+  .search-meta {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .btn-clear {
+    border: none;
+    background: #e2e8f0;
+    color: var(--text-2);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: 11px;
+    cursor: pointer;
+    display: none;
+  }
+  .btn-clear.visible { display: inline-block; }
+  .btn-ui {
+    height: 34px;
+    padding: 0 11px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--text-2);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-ui:hover { border-color: var(--blue-bright); color: var(--blue); background: var(--surface-blue); }
+
+  /* Quick Framework Bar */
+  .tech-ribbon {
+    max-width: 1560px;
+    margin: 0 auto;
+    padding: 4px 20px 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .ribbon-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-right: 4px;
+    white-space: nowrap;
+  }
+
+  /* Tech Tags */
+  .tech-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 650;
+    text-decoration: none;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: transform 0.12s, box-shadow 0.12s, filter 0.12s;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+  .tech-tag:hover { transform: translateY(-1px); box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1); }
+  .tech-tag[data-tech="redis"] { background: #fee2e2; color: #991b1b; border-color: #fecaca; }
+  .tech-tag[data-tech="spring"] { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+  .tech-tag[data-tech="mysql"] { background: #dbeafe; color: #1e40af; border-color: #bfdbfe; }
+  .tech-tag[data-tech="mcp"] { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+  .tech-tag[data-tech="agent"] { background: #ede9fe; color: #5b21b6; border-color: #ddd6fe; }
+  .tech-tag[data-tech="rag"] { background: #ccfbf1; color: #115e59; border-color: #99f6e4; }
+  .tech-tag[data-tech="vue"] { background: #d1fae5; color: #065f46; border-color: #a7f3d0; }
+  .tech-tag[data-tech="sse"] { background: #e0f2fe; color: #075985; border-color: #bae6fd; }
+
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--blue);
+    font-size: 11.5px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .back-link:hover { background: var(--surface-blue); border-color: var(--blue-bright); }
+
+  /* Layout */
+  .layout {
+    max-width: 1560px;
+    margin: 0 auto;
+    padding: 18px 20px 60px;
+    display: grid;
+    grid-template-columns: 268px minmax(0, 1fr);
+    gap: 22px;
+    align-items: start;
+  }
+
+  /* Sticky TOC */
+  .toc {
+    position: sticky;
+    top: calc(var(--header-h) + 12px);
+    max-height: calc(100vh - var(--header-h) - 24px);
+    overflow-y: auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 10px;
+    box-shadow: var(--shadow-sm);
+  }
+  .toc-title {
+    font-size: 11px;
+    font-weight: 750;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+    padding: 2px 8px 8px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 8px;
+  }
+  .toc ul { list-style: none; margin: 0; padding: 0; }
+  .toc li { margin: 1px 0; }
+  .toc a {
+    display: block;
+    padding: 5px 8px;
+    border-radius: 6px;
+    color: var(--text-2);
+    text-decoration: none;
+    font-size: 12.5px;
+    line-height: 1.35;
+    border-left: 2px solid transparent;
+  }
+  .toc a:hover { background: var(--surface-2); color: var(--blue); }
+  .toc a.active {
+    background: var(--surface-blue);
+    color: var(--blue);
+    font-weight: 700;
+    border-left-color: var(--blue-bright);
+  }
+  .toc .toc-group { font-weight: 700; color: var(--text); margin-top: 6px; }
+  .toc .toc-sub { padding-left: 16px; font-size: 12px; color: var(--muted); }
+
+  /* Main Content */
+  .content { min-width: 0; display: flex; flex-direction: column; gap: 22px; }
+
+  .section-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 22px 24px;
+    box-shadow: var(--shadow-sm);
+  }
+  .section-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .section-eyebrow {
+    font-size: 11px;
+    font-weight: 750;
+    color: var(--blue-bright);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .section-head h2 {
+    margin: 2px 0 0;
+    font-size: 19px;
+    font-weight: 750;
+    color: var(--text);
+  }
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .kpi {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 12px;
+  }
+  .kpi-label { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+  .kpi-val { font-size: 15px; font-weight: 750; color: var(--blue-deep); margin-top: 2px; font-family: var(--font-mono); }
+  .kpi-note { font-size: 11.5px; color: var(--text-2); margin-top: 2px; }
+
+  /* SVG container */
+  .diagram-box {
+    background: #fcfdff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    overflow-x: auto;
+    margin: 12px 0 16px;
+  }
+  .diagram-caption {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-2);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .diagram-box svg { display: block; width: 100%; height: auto; min-width: 720px; }
+
+  /* Tech Framework Grid & Cards */
+  .tech-grid { display: flex; flex-direction: column; gap: 16px; }
+  .tech-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    background: var(--surface);
+    transition: box-shadow 0.25s, border-color 0.25s;
+  }
+  .tech-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px dashed var(--border);
+  }
+  .tech-card-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 16px;
+    font-weight: 750;
+    color: var(--text);
+  }
+  .tech-cols {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .sub-panel {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .sub-panel h4 {
+    margin: 0 0 6px;
+    font-size: 12.5px;
+    font-weight: 750;
+    color: var(--blue-deep);
+  }
+  .sub-panel ul { margin: 0; padding-left: 17px; }
+  .sub-panel li { margin: 4px 0; font-size: 13px; color: var(--text-2); }
+  .back-strip {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* Flows */
+  .flow-block {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin-bottom: 16px;
+    background: #fff;
+  }
+  .flow-block:last-child { margin-bottom: 0; }
+  .flow-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  .flow-head h3 { margin: 0; font-size: 15.5px; font-weight: 750; color: var(--text); }
+  .tag-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .step-list { margin: 8px 0 10px; padding-left: 20px; }
+  .step-list li { margin: 5px 0; color: var(--text-2); }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; margin: 10px 0; border: 1px solid var(--border); border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.8px; background: #fff; }
+  th {
+    background: #f1f5f9;
+    color: var(--text);
+    font-weight: 700;
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border-strong);
+    white-space: nowrap;
+  }
+  td {
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+    color: var(--text-2);
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #f8fbff; }
+
+  /* Code & Badges */
+  code {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    background: var(--code-bg);
+    color: #0f172a;
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid #e2e8f0;
+    word-break: break-word;
+  }
+  pre {
+    margin: 8px 0;
+    padding: 10px 12px;
+    background: #0f172a;
+    color: #e2e8f0;
+    border-radius: 8px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.55;
+    overflow-x: auto;
+  }
+  .badge {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--blue-soft);
+    color: var(--blue-deep);
+  }
+  .badge.warn { background: var(--amber-soft); color: var(--amber); }
+  .badge.ok { background: var(--teal-soft); color: var(--teal); }
+  .badge.danger { background: var(--red-soft); color: var(--red); }
+
+  /* Collapsible Source Map */
+  details.source-map {
+    margin-top: 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface-2);
+  }
+  details.source-map summary {
+    padding: 8px 12px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--blue-deep);
+    cursor: pointer;
+    user-select: none;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  details.source-map summary::after {
+    content: "展开源码映射 ▾";
+    font-size: 11.5px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  details.source-map[open] summary::after { content: "收起源码映射 ▴"; }
+  details.source-map[open] summary { border-bottom: 1px solid var(--border); background: #eff6ff; }
+  .source-body { padding: 10px 12px; }
+
+  /* Highlight animations & search states */
+  @keyframes flashRing {
+    0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.55); border-color: #2563eb; background: #eff6ff; }
+    65% { box-shadow: 0 0 0 8px rgba(37, 99, 235, 0.12); border-color: #2563eb; background: #f5f9ff; }
+    100% { box-shadow: var(--shadow-sm); border-color: var(--border); background: var(--surface); }
+  }
+  .anchor-flash { animation: flashRing 1.7s ease-out; }
+  .search-hit { border-color: var(--blue-bright) !important; box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18) !important; }
+  .search-dim { display: none !important; }
+  mark.hl { background: #fde047; color: #0f172a; padding: 0 2px; border-radius: 2px; }
+  .empty-search {
+    display: none;
+    padding: 28px;
+    text-align: center;
+    background: #fff;
+    border: 1px dashed var(--border-strong);
+    border-radius: 10px;
+    color: var(--muted);
+  }
+  .empty-search.visible { display: block; }
+
+  /* Mobile TOC toggle */
+  .toc-toggle { display: none; }
+  @media (max-width: 1040px) {
+    .layout { grid-template-columns: 1fr; }
+    .toc {
+      position: static;
+      max-height: none;
+      display: none;
+    }
+    .toc.open { display: block; }
+    .toc-toggle { display: inline-flex; }
+    .tech-cols { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-main">
+    <div class="brand">
+      <div class="brand-mark">星河</div>
+      <div>
+        <h1>星河电商与智能客服 · 全景技术架构报告</h1>
+        <div class="brand-sub">双仓库源码核验版 · <code>星河电商平台</code> (Java 21 / Spring Boot 4 / Vue 3) + <code>agent客服</code> (Python 3.12 / FastAPI / LangGraph / FastMCP) · 2026-11-29 补全：Flyway / TraceId / LangSmith / Docker / v3 评测</div>
+      </div>
+    </div>
+
+    <div class="search-wrap">
+      <button type="button" class="btn-ui toc-toggle" id="toc-toggle">目录</button>
+      <div class="search-box">
+        <span class="search-icon">⌕</span>
+        <input id="global-search" type="search" placeholder="检索框架、接口、表名、类名或文件名（如 active_line / 8091 / MallTools）..." autocomplete="off" />
+        <div class="search-meta">
+          <span id="search-count"></span>
+          <button type="button" class="btn-clear" id="search-clear">清空</button>
+        </div>
+      </div>
+      <button type="button" class="btn-ui" id="toggle-all-details">展开全部源码</button>
+    </div>
+  </div>
+
+  <div class="tech-ribbon" aria-label="8 大技术框架快捷跳转">
+    <span class="ribbon-label">技术框架索引：</span>
+    <a class="tech-tag" data-tech="redis" href="#tech-redis">Redis</a>
+    <a class="tech-tag" data-tech="spring" href="#tech-spring">Spring Boot 4 &amp; Security</a>
+    <a class="tech-tag" data-tech="mysql" href="#tech-mysql">MySQL 8.4 &amp; MyBatis / Jdbc</a>
+    <a class="tech-tag" data-tech="mcp" href="#tech-mcp">FastMCP (Streamable HTTP)</a>
+    <a class="tech-tag" data-tech="agent" href="#tech-agent">FastAPI + LangGraph + Qwen</a>
+    <a class="tech-tag" data-tech="rag" href="#tech-rag">Chroma + FastEmbed (RAG)</a>
+    <a class="tech-tag" data-tech="vue" href="#tech-vue">Vue 3 + TypeScript + Vite</a>
+    <a class="tech-tag" data-tech="sse" href="#tech-sse">SSE 实时通信</a>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="toc" id="toc" aria-label="文档目录">
+    <div class="toc-title">ARCHITECTURE TOC</div>
+    <ul>
+      <li><a class="toc-group" href="#sec-overview">一、系统全景与部署拓扑</a></li>
+      <li><a class="toc-group" href="#sec-tech">二、8 大技术框架落地索引</a></li>
+      <li><a class="toc-sub" href="#tech-redis">1. Redis（会话 / 限流 / 世代缓存 / PubSub）</a></li>
+      <li><a class="toc-sub" href="#tech-spring">2. Spring Boot 4 &amp; Spring Security</a></li>
+      <li><a class="toc-sub" href="#tech-mysql">3. MySQL 8.4 &amp; MyBatis / JdbcTemplate</a></li>
+      <li><a class="toc-sub" href="#tech-mcp">4. FastMCP（Streamable HTTP 8091）</a></li>
+      <li><a class="toc-sub" href="#tech-agent">5. FastAPI + LangGraph + Qwen</a></li>
+      <li><a class="toc-sub" href="#tech-rag">6. Chroma + FastEmbed（RAG）</a></li>
+      <li><a class="toc-sub" href="#tech-vue">7. Vue 3 + TypeScript + Vite</a></li>
+      <li><a class="toc-sub" href="#tech-sse">8. SSE 实时通信双链路</a></li>
+      <li><a class="toc-group" href="#sec-matrix">三、A / B / C 三端功能全景矩阵</a></li>
+      <li><a class="toc-group" href="#sec-flows">四、6 条端到端核心流程</a></li>
+      <li><a class="toc-sub" href="#flow-1">流程 1：三端认证与实时会话吊销</a></li>
+      <li><a class="toc-sub" href="#flow-2">流程 2：商品缓存与交易履约闭环</a></li>
+      <li><a class="toc-sub" href="#flow-3">流程 3：智能客服两跳路由与 8 工具</a></li>
+      <li><a class="toc-sub" href="#flow-4">流程 4：MCP 查单 → 二次确认卡片 → 仅退款</a></li>
+      <li><a class="toc-sub" href="#flow-5">流程 5：平台 RAG 与店铺政策发布状态机</a></li>
+      <li><a class="toc-sub" href="#flow-6">流程 6：跨店隐私清洗转人工与双端同步</a></li>
+      <li><a class="toc-group" href="#sec-db">五、核心数据库表与并发约束</a></li>
+      <li><a class="toc-group" href="#sec-map">六、源码地图、阅读路径与本机运维</a></li>
+      <li><a class="toc-group" href="#sec-eng">七、工程化：迁移 / 追踪 / 容器</a></li>
+      <li><a class="toc-sub" href="#eng-flyway">7.1 Flyway 自动迁移</a></li>
+      <li><a class="toc-sub" href="#eng-trace">7.2 全链路 TraceId</a></li>
+      <li><a class="toc-sub" href="#eng-langsmith">7.3 LangSmith 云端追踪</a></li>
+      <li><a class="toc-sub" href="#eng-docker">7.4 Docker 五容器编排</a></li>
+      <li><a class="toc-group" href="#sec-eval">八、质量基线：v3 评测</a></li>
+      <li><a class="toc-sub" href="#eval-faith">8.1 上线版忠实度</a></li>
+      <li><a class="toc-sub" href="#eval-rag">8.2 RAG 检索对比</a></li>
+      <li><a class="toc-sub" href="#eval-e2e">8.3 Docker 业务验收与延迟</a></li>
+      <li><a class="toc-sub" href="#eval-review">8.4 忠实度复盘与剩余问题</a></li>
+    </ul>
+  </aside>
+
+  <main class="content" id="main-content">
+    <div class="empty-search" id="empty-search">
+      未找到匹配该关键词的架构模块或源码条目，请尝试缩短关键词或点击「清空」。
+    </div>
+
+    <!-- ==================== 板块一 ==================== -->
+    <section class="section-card searchable" id="sec-overview">
+      <div class="section-head">
+        <div>
+          <div class="section-eyebrow">Section 01 · System Panorama &amp; Deployment Topology</div>
+          <h2>板块一：系统全景与部署拓扑</h2>
+        </div>
+        <div class="tag-row">
+          <a class="tech-tag" data-tech="spring" href="#tech-spring">Spring Boot 4.0.10</a>
+          <a class="tech-tag" data-tech="vue" href="#tech-vue">Vue 3.5</a>
+          <a class="tech-tag" data-tech="agent" href="#tech-agent">FastAPI + LangGraph</a>
+          <a class="tech-tag" data-tech="mcp" href="#tech-mcp">FastMCP 8091</a>
+          <a class="tech-tag" data-tech="mysql" href="#tech-mysql">MySQL 8.4</a>
+          <a class="tech-tag" data-tech="redis" href="#tech-redis">Redis</a>
+          <a class="tech-tag" data-tech="rag" href="#tech-rag">Chroma + FastEmbed</a>
+        </div>
+      </div>
+
+      <div class="kpi-strip">
+        <div class="kpi">
+          <div class="kpi-label">Java 商城核心进程</div>
+          <div class="kpi-val">127.0.0.1:8818</div>
+          <div class="kpi-note">同源托管 A/B/C 三端构建产物与业务 API</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Python Agent 推理网关</div>
+          <div class="kpi-val">127.0.0.1:8090</div>
+          <div class="kpi-note">FastAPI + LangGraph + Qwen + RAG</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">FastMCP 工具服务</div>
+          <div class="kpi-val">127.0.0.1:8091/mcp</div>
+          <div class="kpi-note">受管子进程（<code>--watch-parent</code>）</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">MySQL 8.4 / Redis</div>
+          <div class="kpi-val">3307 / 6379</div>
+          <div class="kpi-note">22 张核心表 + <code>redis-session</code> 增强</div>
+        </div>
+      </div>
+
+      <p>系统由两个物理隔离的本地仓库协同构成：<strong>商城核心仓库</strong>（<code>/Users/a1/Desktop/星河电商平台</code>）负责 A/B/C 三端鉴权、商品库存、订单售后交易、人工客服及操作确认卡片状态机；<strong>智能客服仓库</strong>（<code>/Users/a1/Desktop/agent客服</code>）负责 Qwen 工具编排、本地中文混合 RAG 及受控 MCP 工具网关。浏览器仅与 <code>8818</code> 端口同源交互，Python 侧 <code>8090</code> 与 <code>8091</code> 仅对内网回环暴露，通过服务间 Bearer 密钥与 60 秒 HMAC 上下文令牌完成零信任闭环。</p>
+
+      <div class="diagram-box">
+        <div class="diagram-caption">
+          <span>图 1-1 · 双仓库边界、三服务进程、三端入口与四类存储全景拓扑</span>
+          <span class="badge">内联 SVG · 离线矢量</span>
+        </div>
+        <svg viewBox="0 0 1120 500" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="系统全景与部署拓扑图">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,1 L9,5 L0,9 z" fill="#1d4ed8"/>
+            </marker>
+            <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,1 L9,5 L0,9 z" fill="#0f766e"/>
+            </marker>
+            <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,1 L9,5 L0,9 z" fill="#b45309"/>
+            </marker>
+          </defs>
+
+          <!-- Zone backgrounds -->
+          <rect x="14" y="16" width="230" height="468" rx="12" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5"/>
+          <text x="28" y="40" font-size="13" font-weight="700" fill="#1e3a8a">浏览器三端入口（同源 Cookie）</text>
+
+          <rect x="274" y="16" width="380" height="468" rx="12" fill="#f8fafc" stroke="#93c5fd" stroke-width="1.5"/>
+          <text x="290" y="40" font-size="13" font-weight="700" fill="#1e3a8a">仓库一：星河电商平台（127.0.0.1:8818）</text>
+
+          <rect x="684" y="16" width="422" height="468" rx="12" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="1.5"/>
+          <text x="700" y="40" font-size="13" font-weight="700" fill="#5b21b6">仓库二：agent客服（8090 + 8091）</text>
+
+          <!-- Browser entries -->
+          <rect x="30" y="64" width="198" height="74" rx="8" fill="#fff" stroke="#60a5fa"/>
+          <text x="44" y="88" font-size="13" font-weight="700" fill="#0f172a">A 端 · platform.html</text>
+          <text x="44" y="107" font-size="11.5" fill="#475569">SessionScope.PLATFORM</text>
+          <text x="44" y="125" font-size="11" fill="#64748b">/api/platform/** · 平台治理</text>
+
+          <rect x="30" y="158" width="198" height="82" rx="8" fill="#fff" stroke="#60a5fa"/>
+          <text x="44" y="182" font-size="13" font-weight="700" fill="#0f172a">B 端 · live.html</text>
+          <text x="44" y="201" font-size="11.5" fill="#475569">SessionScope.MERCHANT</text>
+          <text x="44" y="219" font-size="11" fill="#64748b">/api/merchant/** · 商品/订单/政策</text>
+
+          <rect x="30" y="260" width="198" height="90" rx="8" fill="#fff" stroke="#60a5fa"/>
+          <text x="44" y="284" font-size="13" font-weight="700" fill="#0f172a">C 端 · live.html &amp; orders.html</text>
+          <text x="44" y="303" font-size="11.5" fill="#475569">SessionScope.CUSTOMER</text>
+          <text x="44" y="321" font-size="11" fill="#64748b">/api/shops/** · /api/customer/**</text>
+          <text x="44" y="338" font-size="11" fill="#0284c7">SSE: /assistant/send/stream &amp; /support/events</text>
+
+          <rect x="30" y="374" width="198" height="88" rx="8" fill="#fff" stroke="#cbd5e1" stroke-dasharray="4 3"/>
+          <text x="44" y="396" font-size="12" font-weight="700" fill="#334155">同浏览器三端共存机制</text>
+          <text x="44" y="415" font-size="11" fill="#475569">• 独立 SecurityContext / CSRF 键</text>
+          <text x="44" y="432" font-size="11" fill="#475569">• 登出 invalidateHttpSession(false)</text>
+          <text x="44" y="449" font-size="11" fill="#475569">• 商家写请求头 X-Expected-Tenant</text>
+
+          <!-- Java Mall Core -->
+          <rect x="292" y="60" width="344" height="72" rx="8" fill="#fff" stroke="#16a34a" stroke-width="1.3"/>
+          <text x="306" y="82" font-size="12.5" font-weight="700" fill="#166534">Spring Security 4 条有序过滤链</text>
+          <text x="306" y="100" font-size="11" fill="#334155">@Order(0) /internal/mall-tools/** (Bearer 无状态)</text>
+          <text x="306" y="117" font-size="11" fill="#334155">@Order(1) 平台 · @Order(2) 顾客 · @Order(3) 商家/公开</text>
+
+          <rect x="292" y="148" width="344" height="106" rx="8" fill="#fff" stroke="#3b82f6"/>
+          <text x="306" y="170" font-size="12.5" font-weight="700" fill="#1e40af">核心业务与编排域 (Java 21)</text>
+          <text x="306" y="189" font-size="11" fill="#334155">• PlatformService / ProductService / MerchantProductQuery</text>
+          <text x="306" y="206" font-size="11" fill="#334155">• CartService / OrderService / AfterSalesService</text>
+          <text x="306" y="223" font-size="11" fill="#334155">• AssistantService + AssistantContextToken + ActionDrafts</text>
+          <text x="306" y="240" font-size="11" fill="#334155">• SupportService + ShopAssistantPolicies (@Scheduled)</text>
+
+          <rect x="292" y="270" width="166" height="92" rx="8" fill="#eff6ff" stroke="#60a5fa"/>
+          <text x="304" y="292" font-size="12" font-weight="700" fill="#1e40af">MySQL 8.4 (:3307)</text>
+          <text x="304" y="310" font-size="10.8" fill="#334155">库名: xinghe_mall</text>
+          <text x="304" y="326" font-size="10.8" fill="#334155">MyBatis + JdbcTemplate</text>
+          <text x="304" y="342" font-size="10.8" fill="#334155">FOR UPDATE / 生成列互斥</text>
+
+          <rect x="470" y="270" width="166" height="92" rx="8" fill="#fef2f2" stroke="#fca5a5"/>
+          <text x="482" y="292" font-size="12" font-weight="700" fill="#991b1b">Redis (:6379)</text>
+          <text x="482" y="310" font-size="10.8" fill="#334155">Spring Session 共享态</text>
+          <text x="482" y="326" font-size="10.8" fill="#334155">Lua 登录限流 / 未读 CAS</text>
+          <text x="482" y="342" font-size="10.8" fill="#334155">世代目录缓存 / PubSub</text>
+
+          <rect x="292" y="378" width="344" height="84" rx="8" fill="#fff" stroke="#94a3b8"/>
+          <text x="306" y="399" font-size="12" font-weight="700" fill="#0f172a">跨服务回调入口与 SSE 网关</text>
+          <text x="306" y="418" font-size="11" fill="#334155">• MallInternalToolsController: /internal/mall-tools/**</text>
+          <text x="306" y="435" font-size="11" fill="#334155">• SseEmitter: 智能客服流 (45s) &amp; SupportNotifications (5m)</text>
+          <text x="306" y="452" font-size="11" fill="#334155">• 校验 X-Mall-Context (60s HMAC) + 实时 pending 活性</text>
+
+          <!-- Python Agent + MCP -->
+          <rect x="702" y="60" width="386" height="100" rx="8" fill="#fff" stroke="#8b5cf6" stroke-width="1.3"/>
+          <text x="716" y="82" font-size="12.5" font-weight="700" fill="#5b21b6">FastAPI Agent 服务 (127.0.0.1:8090)</text>
+          <text x="716" y="101" font-size="11" fill="#334155">• /internal/mall/chat (21s) &amp; /chat/stream (30s) &amp; /policy-index</text>
+          <text x="716" y="118" font-size="11" fill="#334155">• LangGraph ReAct + @wrap_model_call 两跳确定性路由</text>
+          <text x="716" y="135" font-size="11" fill="#334155">• DashScope Qwen (enable_thinking=False, streaming=True)</text>
+          <text x="716" y="151" font-size="11" fill="#64748b">鉴权: Authorization: Bearer $MALL_AUTH_SECRET</text>
+
+          <rect x="702" y="178" width="386" height="96" rx="8" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.3"/>
+          <text x="716" y="200" font-size="12.5" font-weight="700" fill="#92400e">FastMCP Server (127.0.0.1:8091/mcp)</text>
+          <text x="716" y="219" font-size="11" fill="#334155">• stateless_http=True, json_response=True, DNS Rebinding 防护</text>
+          <text x="716" y="236" font-size="11" fill="#334155">• 5 工具: list_my_orders / get_order_status / check_refund_eligibility</text>
+          <text x="716" y="253" font-size="11" fill="#334155">  prepare_order_cancellation / prepare_after_sale_application</text>
+          <text x="716" y="268" font-size="10.8" fill="#92400e">带外转发 X-Mall-Context + MALL_TOOLS_SECRET（对 LLM 零暴露）</text>
+
+          <rect x="702" y="292" width="186" height="94" rx="8" fill="#f0fdfa" stroke="#5eead4"/>
+          <text x="714" y="313" font-size="12" font-weight="700" fill="#115e59">平台 RAG (Chroma)</text>
+          <text x="714" y="331" font-size="10.8" fill="#334155">data/chroma + manifest.json</text>
+          <text x="714" y="348" font-size="10.8" fill="#334155">BAAI/bge-small-zh-v1.5</text>
+          <text x="714" y="365" font-size="10.8" fill="#334155">RRF 向量 + 2-gram 融合</text>
+
+          <rect x="902" y="292" width="186" height="94" rx="8" fill="#f0fdfa" stroke="#5eead4"/>
+          <text x="914" y="313" font-size="12" font-weight="700" fill="#115e59">店铺政策不可变 JSON</text>
+          <text x="914" y="331" font-size="10.8" fill="#334155">data/mall-policy/</text>
+          <text x="914" y="348" font-size="10.8" fill="#334155">&lt;shop_id&gt;/&lt;version_id&gt;.json</text>
+          <text x="914" y="365" font-size="10.8" fill="#334155">fsync + os.link 原子落盘</text>
+
+          <rect x="702" y="402" width="386" height="60" rx="8" fill="#fff" stroke="#cbd5e1"/>
+          <text x="716" y="423" font-size="11.5" font-weight="700" fill="#334155">进程守护与健康检查</text>
+          <text x="716" y="442" font-size="11" fill="#475569">8090 lifespan 启动 8091 子进程，stdin 管道保活；8090/8091 均提供 /health</text>
+
+          <!-- Arrows -->
+          <line x1="228" y1="100" x2="290" y2="96" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#arr)"/>
+          <line x1="228" y1="199" x2="290" y2="195" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#arr)"/>
+          <line x1="228" y1="304" x2="290" y2="230" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#arr)"/>
+          <line x1="636" y1="186" x2="700" y2="112" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#arr)"/>
+          <text x="642" y="138" font-size="10.5" font-weight="700" fill="#1d4ed8">SSE / JSON</text>
+          <line x1="895" y1="160" x2="895" y2="176" stroke="#b45309" stroke-width="1.8" marker-end="url(#arr-amber)"/>
+          <path d="M 702 232 L 668 232 L 668 416 L 638 416" fill="none" stroke="#b45309" stroke-width="1.8" marker-end="url(#arr-amber)"/>
+          <text x="585" y="372" font-size="10.5" font-weight="700" fill="#b45309">X-Mall-Context + Bearer</text>
+          <line x1="795" y1="160" x2="795" y2="290" stroke="#0f766e" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arr-teal)"/>
+          <line x1="995" y1="160" x2="995" y2="290" stroke="#0f766e" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arr-teal)"/>
+        </svg>
+      </div>
+    </section>
+
+    <!-- ==================== 板块二 ==================== -->
+    <section class="section-card" id="sec-tech">
+      <div class="section-head">
+        <div>
+          <div class="section-eyebrow">Section 02 · Core Technology Framework Landing Index</div>
+          <h2>板块二：8 大技术框架落地索引</h2>
+        </div>
+        <span class="badge">双向锚点中枢 · 点击标签直达</span>
+      </div>
+
+      <div class="tech-grid">
+        <!-- 1. Redis -->
+        <article class="tech-card searchable" id="tech-redis">
+          <div class="tech-card-head">
+            <div class="tech-card-title">
+              <span class="tech-tag" data-tech="redis">1. Redis</span>
+              <span>分布式会话、防爆破限流、世代目录缓存与轻量级实时广播</span>
+            </div>
+            <code>@Profile("redis-session") · 127.0.0.1:6379</code>
+          </div>
+          <div class="tech-cols">
+            <div class="sub-panel">
+              <h4>解决的问题与 4 大落地业务功能</h4>
+              <ul>
+                <li><strong>① Spring Session 共享登录会话</strong>：多实例无粘性部署下保持 A/B/C 三端登录态一致，默认 30 分钟闲置过期（<code>spring.session.data.redis.namespace=xinghe-mall:session</code>）。</li>
+                <li><strong>② 登录防爆破限流</strong>：<code>RedisLoginAttempts</code> + <code>LoginLimitFilter</code> 对平台/顾客/商家三端 POST 登录按「入口 + IP + 归一化账号」限流，10 分钟内最多 5 次尝试。</li>
+                <li><strong>③ 公开目录世代缓存</strong>：<code>PublicCatalogCache</code> 缓存 C 端营业店铺商品列表与单品详情（TTL 30s，单条上限 1 MiB），写库提交后免扫描整店失效。</li>
+                <li><strong>④ 未读数防脏回填 + Pub/Sub 通知</strong>：<code>CustomerUnreadCache</code> 缓存顾客未读人工消息数（TTL 15s）；<code>SupportNotifications</code> 通过 Redis Pub/Sub 广播跨实例 <code>support-change</code> 刷新信号。</li>
+              </ul>
+            </div>
+            <div class="sub-panel">
+              <h4>核心实现机制与源码位置</h4>
+              <ul>
+                <li><strong>Lua 限流与防误清</strong>：<code>RESERVE</code> 脚本原子初始化/递增计数并按 <code>PTTL</code> 计算 <code>Retry-After</code>；每次生成窗口 <code>window</code> UUID，<code>CLEAR</code> 仅在 UUID 匹配时 <code>DEL</code>，防止慢请求误删新窗口；Redis 故障 fail-closed 返回 <code>503</code>。</li>
+                <li><strong>世代指针（Generation）</strong>：按店铺维护 <code>&lt;namespace&gt;:&lt;shop&gt;:generation</code>（TTL 1h，<code>SETNX</code> 初始化），数据键拼接该 UUID。写事务通过 <code>@TransactionalEventListener(fallbackExecution=true)</code> 在提交后删除 <code>generation</code> 指针，旧读回填只污染旧世代；Redis 故障静默回源 MySQL。</li>
+                <li><strong>Claim-and-CAS 未读缓存</strong>：未命中时 <code>SET NX loading:&lt;uuid&gt;</code>，回源统计后由 Lua <code>STORE_IF_CURRENT</code> 校验占位符仍存在才写入；写事务 <code>afterCommit</code> 直接 <code>DEL</code>，早于 <code>SupportNotifications</code> 发布广播。</li>
+                <li><strong>源码</strong>：<code>application-redis-session.properties</code>、<code>RedisLoginAttempts.java</code>、<code>LoginLimitFilter.java</code>、<code>PublicCatalogCache.java</code>、<code>CustomerUnreadCache.java</code>、<code>SupportNotifications.java</code>、<code>SupportStreamAccess.java</code></li>
+              </ul>
+            </div>
+          </div>
+          <div class="back-strip">
+            <span>关联业务流程：</span>
+            <a class="back-link" href="#flow-1">流程 1：三端认证与实时吊销</a>
+            <a class="back-link" href="#flow-2">流程 2：世代缓存失效与交易履约</a>
+            <a class="back-link" href="#flow-6">流程 6：双端人工消息同步</a>
+          </div>
+        </article>
+
+        <!-- 2. Spring Boot 4 & Spring Security -->
+        <article class="tech-card searchable" id="tech-spring">
+          <div class="tech-card-head">
+            <div class="tech-card-title">
+              <span class="tech-tag" data-tech="spring">2. Spring Boot 4 &amp; Spring Security</span>
+              <span>四链隔离鉴权、三端共存作用域、实时踢下线与分段短事务</span>
+            </div>
+            <code>Spring Boot 4.0.10 · Java 21 · :8818</code>
+          </div>
+          <div class="tech-cols">
+            <div class="sub-panel">
+              <h4>解决的问题与落地业务功能</h4>
+              <ul>
+                <li><strong>内部工具接口隔离</strong>：<code>/internal/mall-tools/**</code> 禁止使用浏览器 Cookie，独立走无状态 Bearer 鉴权。</li>
+                <li><strong>同浏览器三端共存登录</strong>：管理员（A）、商家（B）、顾客（C）在同一浏览器同时登录且单端登出互不波及。</li>
+                <li><strong>封禁/改密/停店实时踢下线</strong>：不依赖 Session 过期，立即吊销被封禁账号、被重置密码或被关停店铺的会话。</li>
+                <li><strong>防远程 LLM 阻塞数据库连接</strong>：智能客服问答与店铺政策索引构建不长期占用 DB 事务与行锁。</li>
+              </ul>
+            </div>
+            <div class="sub-panel">
+              <h4>核心实现机制与源码位置</h4>
+              <ul>
+                <li><strong>4 条有序 <code>SecurityFilterChain</code></strong>：<code>@Order(0)</code> <code>internalToolsSecurity</code>（STATELESS + <code>MessageDigest.isEqual</code> Bearer 校验）；<code>@Order(1)</code> <code>platformSecurity</code>（<code>/api/platform/**</code>）；<code>@Order(2)</code> <code>customerSecurity</code>（<code>/api/customer/**</code> + <code>CustomerAccessFilter</code>）；<code>@Order(3)</code> <code>merchantSecurity</code>（<code>/api/merchant/**</code> + 公共资源兜底）。</li>
+                <li><strong><code>SessionScope</code> 隔离</strong>：共享底层 <code>HttpSession</code>，各自绑定独立的 <code>SecurityContext</code> 与 CSRF 属性键（<code>XINGHE_PLATFORM_*</code> / <code>XINGHE_CUSTOMER_*</code> / 默认商家键），登出时 <code>invalidateHttpSession(false)</code>，登录启用 <code>changeSessionId()</code>。</li>
+                <li><strong>双版本号 + 防串租户</strong>：<code>AccountAccessFilter</code> 每次请求回查 <code>session_version</code> 与 <code>shop_access_version</code>，校验 <code>X-Expected-Tenant</code> 防多标签页串店，拦截未改密商家（403）；<code>CustomerAccessFilter</code> 校验顾客启用态与 <code>session_version</code>。</li>
+                <li><strong>密码与短事务</strong>：<code>PasswordEncoder</code> 显式拦截超 72 字节 UTF-8 密码；<code>AssistantService</code> 使用 <code>TransactionTemplate</code> 分三段短事务；<code>ShopAssistantPolicies.buildNext</code> 使用 <code>@Scheduled(fixedDelay=1500)</code>。</li>
+                <li><strong>源码</strong>：<code>SecurityConfig.java</code>、<code>SessionScope.java</code>、<code>AccountAccessFilter.java</code>、<code>CustomerAccessFilter.java</code>、<code>SessionController.java</code>、<code>AssistantService.java</code>、<code>ShopAssistantPolicies.java</code></li>
+              </ul>
+            </div>
+          </div>
+          <div class="back-strip">
+            <span>关联业务流程：</span>
+            <a class="back-link" href="#flow-1">流程 1：三端认证与多租户隔离</a>
+            <a class="back-link" href="#flow-3">流程 3：智能客服分段短事务</a>
+            <a class="back-link" href="#flow-5">流程 5：政策异步构建调度</a>
+          </div>
+        </article>
+
+        <!-- 3. MySQL 8.4 & MyBatis / JdbcTemplate -->
+        <article class="tech-card searchable" id="tech-mysql">
+          <div class="tech-card-head">
+            <div class="tech-card-title">
+              <span class="tech-tag" data-tech="mysql">3. MySQL 8.4 &amp; MyBatis / JdbcTemplate</span>
+              <span>高并发防超卖锁序、生成列互斥约束、全链路幂等与新旧明细兼容</span>
+            </div>
+            <code>127.0.0.1:3307 · xinghe_mall · utf8mb4_bin</code>
+          </div>
+          <div class="tech-cols">
+            <div class="sub-panel">
+              <h4>解决的问题与落地业务功能</h4>
+              <ul>
+                <li><strong>多商品并发下单/取消防死锁超卖</strong>：单品直购、购物车合并结算、商家/顾客取消回补库存的并发一致性。</li>
+                <li><strong>同微秒商品并发编辑冲突检测</strong>：商家端编辑/上下架防止旧页面覆盖最新库存或价格。</li>
+                <li><strong>数据库级并发互斥</strong>：禁止同一订单重复发起取消申请、禁止同一商品行同时存在多个进行中售后工单。</li>
+                <li><strong>全链路重试幂等与历史兼容</strong>：加购、下单、客服消息、确认卡片重放不重复写库；无缝读取单品旧表与多行新表。</li>
+              </ul>
+            </div>
+            <div class="sub-panel">
+              <h4>核心实现机制与源码位置</h4>
+              <ul>
+                <li><strong>固定锁序 + 悲观/乐观协同</strong>：下单与取消统一先 <code>lockCustomer</code>（<code>customer_account FOR UPDATE</code>）/ <code>lockEnabledShop</code>，再按 <code>productId</code>（及 <code>variantKey</code>）字典序升序加商品行锁；<code>ProductMapper.NEXT_VERSION</code> 使用 <code>GREATEST(CURRENT_TIMESTAMP(6), TIMESTAMPADD(MICROSECOND, 1, updated_at))</code> 实现微秒单调乐观锁。</li>
+                <li><strong><code>STORED GENERATED</code> 生成列唯一索引</strong>：<code>mall_order_cancel_request.active_order</code>（仅 <code>pending</code> 时非空）配 <code>UNIQUE KEY cancel_request_active_idx</code>；<code>mall_after_sale.active_line</code>（仅 <code>pending/accepted</code> 时非空）配 <code>UNIQUE KEY after_sale_active_line_idx(order_number, active_line)</code>。</li>
+                <li><strong>全链路幂等键</strong>：<code>customer_cart_add_request(customer_id, request_id)</code>、<code>mall_order(customer_id, request_id)</code>、<code>support_message(thread_id, sender, request_id)</code>、<code>assistant_message(thread_id, sender, request_id)</code>、<code>assistant_action_draft(thread_id, request_id)</code>。</li>
+                <li><strong>新旧明细兼容</strong>：<code>OrderService.ORDER_TABLES</code> 使用 <code>UNION ALL</code> 统一合并 <code>mall_order_item</code>（<code>1 AS line_number</code>）与 <code>mall_order_line</code>。</li>
+                <li><strong>源码</strong>：<code>db/migration/V1__baseline.sql</code>、<code>V2__shop_assistant_enabled_default_true.sql</code>（Flyway 自动迁移，见 <a href="#sec-eng">板块七</a>）、<code>ProductMapper.java</code>、<code>OrderService.java</code>、<code>CartService.java</code>、<code>AfterSalesService.java</code></li>
+              </ul>
+            </div>
+          </div>
+          <div class="back-strip">
+            <span>关联业务流程：</span>
+            <a class="back-link" href="#flow-2">流程 2：交易履约与库存扣减/回补</a>
+            <a class="back-link" href="#flow-4">流程 4：售后互斥与确认卡片落库</a>
+            <a class="back-link" href="#sec-db">板块五：核心表与约束速查</a>
+          </div>
+        </article>
+
+        <!-- 4. FastMCP -->
+        <article class="tech-card searchable" id="tech-mcp">
+          <div class="tech-card-head">
+            <div class="tech-card-title">
+              <span class="tech-tag" data-tech="mcp">4. FastMCP（Streamable HTTP）</span>
+              <span>零身份参数隔离、带外令牌透传、受管生命周期与错误分级降级</span>
+            </div>
+            <code>127.0.0.1:8091/mcp · stateless_http=True</code>
+          </div>
+          <div class="tech-cols">
+            <div class="sub-panel">
+              <h4>解决的问题与落地业务功能</h4>
+              <ul>
+                <li><strong>杜绝 LLM 越权伪造身份/金额</strong>：模型不可自报 <code>customerId</code>、<code>shopId</code> 或退款金额，所有身份与金额由后端核定。</li>
+                <li><strong>实时订单与资格查询</strong>：提供 <code>list_my_orders</code>、<code>get_order_status</code>、<code>check_refund_eligibility</code> 3 个只读工具，突破首轮 40 笔快照上限。</li>
+                <li><strong>写前预校验卡片生成</strong>：提供 <code>prepare_order_cancellation</code>、<code>prepare_after_sale_application</code> 2 个预检工具，只生成待确认草稿不直接改库。</li>
+                <li><strong>进程防孤儿与本地安全防护</strong>：随 8090 启停、防本机 DNS Rebinding 攻击。</li>
+              </ul>
+            </div>
+            <div class="sub-panel">
+              <h4>核心实现机制与源码位置</h4>
+              <ul>
+                <li><strong>无状态 JSON 模式与安防</strong>：<code>FastMCP("Xinghe Mall", stateless_http=True, json_response=True)</code>，开启 <code>TransportSecuritySettings(enable_dns_rebinding_protection=True, allowed_hosts=["127.0.0.1:*", "localhost:*"])</code>；自定义 <code>/health</code> 返回 <code>{"pid": os.getpid()}</code>；<code>--watch-parent</code> 监听 <code>stdin</code> EOF 自动 <code>SIGTERM</code>。</li>
+                <li><strong>带外双凭证透传</strong>：<code>mall_mcp_client.call_tool</code> 通过 HTTP Header 注入 <code>X-Mall-Context</code>；<code>mall_mcp/tools.py</code> 的 <code>mall_request</code> 从 <code>ctx.request_context.request.headers</code> 取出并附带 <code>Authorization: Bearer $MALL_TOOLS_SECRET</code> 转发 Java <code>/internal/mall-tools/*</code>。</li>
+                <li><strong>错误分级</strong>：<code>_transport_error</code> 递归拆解 <code>BaseExceptionGroup</code>，<code>401/403</code> 映射 <code>access_denied</code>（绝不回退快照），<code>502/503/504</code> 或网络异常映射 <code>service_unavailable</code>（只读工具自动降级本地快照）。</li>
+                <li><strong>源码</strong>：<code>src/mall_mcp/__main__.py</code>、<code>src/mall_mcp/server.py</code>、<code>src/mall_mcp/tools.py</code>、<code>src/customer_support/mall_mcp_client.py</code>、<code>MallInternalToolsController.java</code></li>
+              </ul>
+            </div>
+          </div>
+          <div class="back-strip">
+            <span>关联业务流程：</span>
+            <a class="back-link" href="#flow-3">流程 3：智能客服 8 工具编排</a>
+            <a class="back-link" href="#flow-4">流程 4：MCP 实时查单与仅退款卡片</a>
+          </div>
+        </article>
+
+        <!-- 5. FastAPI + LangGraph + Qwen -->
+        <article class="tech-card searchable" id="tech-agent">
+          <div class="tech-card-head">
+            <div class="tech-card-title">
+              <span class="tech-tag" data-tech="agent">5. FastAPI + LangGraph + Qwen</span>
+              <span>两跳确定性硬路由、双通道工具返回、多轮消歧与防闪烁流式定稿</span>
+            </div>
+            <code>127.0.0.1:8090 · DashScope Qwen (enable_thinking=False)</code>
+          </div>
+          <div class="tech-cols">
+            <div class="sub-panel">
+              <h4>解决的问题与落地业务功能</h4>
+              <ul>
+                <li><strong>消除小模型/大模型幻觉漏调工具</strong>：明确转人工、店铺政策、在售商品规格、唯一订单查询与售后制卡均由中间件强制锁定工具。</li>
+                <li><strong>模型文本与前端卡片解耦</strong>：LLM 只看精简业务 JSON，前端接收完整结构化订单/店铺/链接/引用/草稿卡片。</li>
+                <li><strong>多轮售后追问与多品消歧</strong>：跨轮收集用户补充的售后类型、原因与目标商品（如“第 2 件”或款式名），避免重复追问或串单。</li>
+                <li><strong>流式输出防闪烁</strong>：涉及生成确认卡片或选品追问时抑制模型自由废话，定稿后输出确定性引导语。</li>
+              </ul>
+            </div>
+            <div class="sub-panel">
+              <h4>核心实现机制与源码位置</h4>
+              <ul>
+                <li><strong>服务间接口</strong>：<code>src/service/mall_internal.py</code> 暴露 <code>POST /internal/mall/chat</code>（21s）、<code>POST /internal/mall/chat/stream</code>（30s）、<code>PUT /internal/mall/policy-index</code>，由 <code>require_mall_bearer</code> 常量时间比对 <code>MALL_AUTH_SECRET</code>。</li>
+                <li><strong>两跳确定性路由</strong>：<code>@wrap_model_call deterministic_tool_routing</code> 动态注入服务端会话/订单/商品/政策范围；第 1 跳按 <code>_mall_forced_tool</code> 锁单工具 + <code>tool_choice=tool_name</code>；第 2 跳检测 <code>ToolMessage.artifact</code> 为 <code>ApplicationItemSelected</code> 且 <code>has_after_sale_details</code> 为真时锁死 <code>prepare_after_sale_application</code>。</li>
+                <li><strong>8 工具 <code>content_and_artifact</code></strong>：<code>MALL_TOOLS</code>（5 个 MCP 订单/草案工具 + <code>search_policy</code>、<code>get_product_details</code>、<code>transfer_to_human</code>），返回 <code>(model_dict, MallCards)</code>；<code>_cards()</code> 与 <code>_finalize_reply()</code> 聚合去重卡片。</li>
+                <li><strong>多轮回溯与防闪烁</strong>：<code>_application_history</code> 逆序回溯追问轮次并在遇到确认卡片时截断；<code>_application_line</code> 匹配序号/款式/商品名；<code>stream_mall_turn</code> 通过 <code>buffer_reply</code> / <code>has_structured_reply</code> 暂存 token。</li>
+                <li><strong>源码</strong>：<code>src/service/mall_internal.py</code>、<code>src/agents/customer_support_agent.py</code>、<code>src/agents/mall_support_agent.py</code>、<code>src/customer_support/mall_tools.py</code></li>
+              </ul>
+            </div>
+          </div>
+          <div class="back-strip">
+            <span>关联业务流程：</span>
+            <a class="back-link" href="#flow-3">流程 3：两跳硬路由与 8 工具编排</a>
+            <a class="back-link" href="#flow-4">流程 4：多轮消歧与确认卡片生成</a>
+          </div>
+        </article>
+
+        <!-- 6. Chroma + FastEmbed (RAG) -->
+        <article class="tech-card searchable" id="tech-rag">
+          <div class="tech-card-head">
+            <div class="tech-card-title">
+              <span class="tech-tag" data-tech="rag">6. Chroma + FastEmbed（RAG）</span>
+              <span>本地 ONNX 中文向量化、RRF 混合检索、不可变分店版本文件隔离</span>
+            </div>
+            <code>BAAI/bge-small-zh-v1.5 · data/chroma &amp; data/mall-policy</code>
+          </div>
+          <div class="tech-cols">
+            <div class="sub-panel">
+              <h4>解决的问题与落地业务功能</h4>
+              <ul>
+                <li><strong>离线低延迟中文语义检索</strong>：无需调用外网 Embedding API，进程内懒加载本地 ONNX 模型。</li>
+                <li><strong>平台通用客服政策精准召回与拒答</strong>：切分 <code>customer_service_policy.md</code>，混合向量与词法排序并过滤低相关噪声。</li>
+                <li><strong>多店铺政策物理与版本隔离</strong>：不同店铺、不同草稿/线上版本独立存储检索，严禁跨店或跨版本串台引用。</li>
+                <li><strong>平台口径强制兜底</strong>：隐私、取消、七天无理由、特殊商品、退款时效等平台硬规则优先于店铺 FAQ。</li>
+              </ul>
+            </div>
+            <div class="sub-panel">
+              <h4>核心实现机制与源码位置</h4>
+              <ul>
+                <li><strong>平台 RAG 引擎</strong>：<code>FastEmbedChineseEmbeddings</code> 懒加载 <code>BAAI/bge-small-zh-v1.5</code>；<code>PolicyKnowledgeBase</code> 计算正文与模型配置的 SHA-256 指纹写入 <code>manifest.json</code>，仅指纹变更时重建 Chroma 集合；<code>search()</code> 使用 RRF（<code>1/(10+rank)</code> 向量 + 降权 2-gram 词法）融合并按 <code>relevance_threshold=0.50</code> / 词法 <code>0.30</code> 过滤。</li>
+                <li><strong>店铺不可变索引</strong>：Java <code>ShopAssistantPolicies.buildNext</code> 推送至 <code>PUT /internal/mall/policy-index</code>；<code>shop_policy.build_index</code> 校验指纹不可篡改，经 <code>NamedTemporaryFile + flush + os.fsync + os.link</code> 原子落盘至 <code>data/mall-policy/&lt;shop_id&gt;/&lt;version_id&gt;.json</code>。</li>
+                <li><strong>分级检索</strong>：<code>mall_tools.policy()</code> 先匹配 <code>_PLATFORM_TOPICS</code> + <code>POLICY_OVERRIDES</code>；再查 <code>shop_policy.search</code>（结构化 <code>_TOPICS</code> 正则精确直出，FAQ 字面 <code>≥0.38</code> 或余弦 <code>≥0.60</code>），未命中回退平台混合 RAG；Java 侧 <code>scopedCitations</code> 二次清洗。</li>
+                <li><strong>源码</strong>：<code>src/customer_support/rag.py</code>、<code>src/customer_support/shop_policy.py</code>、<code>src/customer_support/mall_tools.py</code>、<code>ShopAssistantPolicies.java</code></li>
+              </ul>
+            </div>
+          </div>
+          <div class="back-strip">
+            <span>关联业务流程：</span>
+            <a class="back-link" href="#flow-5">流程 5：平台 RAG 与店铺政策发布闭环</a>
+          </div>
+        </article>
+
+        <!-- 7. Vue 3 + TypeScript + Vite -->
+        <article class="tech-card searchable" id="tech-vue">
+          <div class="tech-card-head">
+            <div class="tech-card-title">
+              <span class="tech-tag" data-tech="vue">7. Vue 3 + TypeScript + Vite</span>
+              <span>三端多页构建、无 v-html 安全渲染、竞态屏障、断点续传与状态机组件</span>
+            </div>
+            <code>Vue 3.5.24 · TS 5.9.3 · Vite 7.3.1</code>
+          </div>
+          <div class="tech-cols">
+            <div class="sub-panel">
+              <h4>解决的问题与落地业务功能</h4>
+              <ul>
+                <li><strong>三端独立入口与同源开发代理</strong>：<code>platform.html</code>（A 端）、<code>live.html</code>（B/C 端）、<code>orders.html</code>（C 端订单/购物车/客服）多页打包。</li>
+                <li><strong>流式 AI 回复与富文本防 XSS</strong>：原生解析 POST SSE 流并安全渲染加粗、列表、表格、订单分组标题。</li>
+                <li><strong>弱网重试幂等与切会话防串台</strong>：发件箱复用 <code>requestId</code>，切换会话或并行轮询不覆盖当前消息流。</li>
+                <li><strong>未登录加购衔接、卡片倒计时与政策工作台</strong>：无缝登录续传加购、卡片到期实时禁用、商家政策草稿四步状态机。</li>
+              </ul>
+            </div>
+            <div class="sub-panel">
+              <h4>核心实现机制与源码位置</h4>
+              <ul>
+                <li><strong>SSE 帧解析</strong>：<code>live-api.ts</code> 的 <code>sendAssistantMessageStream</code> 用 <code>fetch + ReadableStream.getReader() + TextDecoder</code> 按 <code>\n\n</code> 切帧，分发 <code>start</code>/<code>status</code>/<code>token</code>/<code>done</code>/<code>error</code>。</li>
+                <li><strong>零 <code>v-html</code> AST 渲染</strong>：<code>format-message.ts</code>（<code>parseMessageBlocks</code> / <code>parseInline</code>）将文本拆为强类型 AST 交由 <code>AssistantMessageBody.vue</code> 模板渲染，杜绝 XSS。</li>
+                <li><strong>发件箱与竞态屏障</strong>：<code>useAssistantChat.ts</code> 维护 <code>outbox</code> / <code>transferOutbox</code> 复用 <code>requestId</code>，用 <code>refreshVersion</code> 隔离过期轮询、<code>selection</code> 隔离切会话在途流；<code>cart-resume.ts</code> 用 <code>sessionStorage</code> 保存 <code>xinghe-cart-add</code> 与 <code>requestId</code>。</li>
+                <li><strong>卡片与商家工作台</strong>：<code>AssistantActionCard.vue</code> 监听 <code>expiresAt</code> 启动 <code>setTimeout</code> 切为 <code>expired</code> 并展示 <code>refundSucceeded</code>；<code>MerchantAssistant.vue</code> 驱动编辑/1.8s 轮询构建/试聊/发布状态机。</li>
+                <li><strong>源码</strong>：<code>vite.config.ts</code>、<code>live-api.ts</code>、<code>format-message.ts</code>、<code>useAssistantChat.ts</code>、<code>cart-resume.ts</code>、<code>AssistantActionCard.vue</code>、<code>MerchantAssistant.vue</code></li>
+              </ul>
+            </div>
+          </div>
+          <div class="back-strip">
+            <span>关联业务流程：</span>
+            <a class="back-link" href="#flow-2">流程 2：未登录加购续传</a>
+            <a class="back-link" href="#flow-4">流程 4：确认卡片倒计时与回流</a>
+            <a class="back-link" href="#flow-5">流程 5：商家政策工作台</a>
+          </div>
+        </article>
+
+        <!-- 8. SSE 实时通信 -->
+        <article class="tech-card searchable" id="tech-sse">
+          <div class="tech-card-head">
+            <div class="tech-card-title">
+              <span class="tech-tag" data-tech="sse">8. SSE 实时通信双链路</span>
+              <span>智能客服逐字流式问答链路 + 人工客服多实例轻量通知链路</span>
+            </div>
+            <code>text/event-stream · X-Accel-Buffering: no</code>
+          </div>
+          <div class="tech-cols">
+            <div class="sub-panel">
+              <h4>链路一：智能客服流式问答（POST SSE）</h4>
+              <ul>
+                <li><strong>全链路流向</strong>：<code>8090 StreamingResponse</code> → <code>8818 AssistantAgentClient.streamChat</code>（35s 超时）→ <code>AssistantService.sendStream</code>（45s <code>SseEmitter</code> + 虚拟线程 <code>assistant-stream</code>）→ 浏览器 <code>fetch ReadableStream</code>。</li>
+                <li><strong>事件协议</strong>：<code>start</code>（占位消息回执）→ <code>status</code>（工具阶段提示）→ <code>token</code>（增量正文）→ <code>done</code>（最终落库与卡片载荷）或 <code>error</code>（降级提示）。</li>
+                <li><strong>异常收敛</strong>：流断开或超时仍推送降级后的 <code>done</code>，并置 <code>suggestHuman=true</code> 引导转人工。</li>
+              </ul>
+            </div>
+            <div class="sub-panel">
+              <h4>链路二：人工客服实时通知（GET EventSource）</h4>
+              <ul>
+                <li><strong>全链路流向</strong>：事务提交后 <code>@TransactionalEventListener</code> 发布受众键至 Redis Pub/Sub（<code>&lt;ns&gt;:support-notifications</code>）→ 所有节点 <code>SupportNotifications</code> 推送 <code>support-change: refresh</code> → 前端 <code>support-events.ts</code> 单连接引用计数 <code>EventSource</code> 触发拉取。</li>
+                <li><strong>长连接安全复核</strong>：每次推送与每 20 秒 <code>keepAlive</code> 心跳均调用 <code>SupportStreamAccess</code> 重新读取 Redis Session 与数据库版本号/改密标记，失效立即掐断。</li>
+                <li><strong>无 Redis 自动降级</strong>：未启用 <code>redis-session</code> 时接口返回 <code>204 No Content</code>，前端退化为 30 秒 <code>supportPollInterval</code> 轮询。</li>
+              </ul>
+            </div>
+          </div>
+          <div class="back-strip">
+            <span>关联业务流程：</span>
+            <a class="back-link" href="#flow-3">流程 3：智能客服流式问答</a>
+            <a class="back-link" href="#flow-6">流程 6：双端人工消息实时同步</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ==================== 板块三 ==================== -->
+    <section class="section-card searchable" id="sec-matrix">
+      <div class="section-head">
+        <div>
+          <div class="section-eyebrow">Section 03 · A / B / C Role Function Matrix</div>
+          <h2>板块三：A / B / C 三端功能全景矩阵</h2>
+        </div>
+        <div class="tag-row">
+          <a class="tech-tag" data-tech="vue" href="#tech-vue">Vue 3 多页</a>
+          <a class="tech-tag" data-tech="spring" href="#tech-spring">Spring MVC &amp; Security</a>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>端 / 作用域</th>
+              <th>核心功能域</th>
+              <th>前端入口与核心组件</th>
+              <th>后端 API 前缀与核心类</th>
+              <th>关键技术锚点</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="badge">A 端 · 平台治理</span><br><code>PLATFORM</code></td>
+              <td>店铺开店/改名/启停（含原因与审计）、商家账号启停与重置临时密码（<code>Xh-</code> 18B）、顾客账号分页检索/封禁/重置密码</td>
+              <td><code>frontend/platform.html</code><br><code>PlatformApp.vue</code>, <code>PlatformDirectory.vue</code>, <code>PlatformShop.vue</code>, <code>PlatformDialog.vue</code>, <code>platform-api.ts</code></td>
+              <td><code>/api/platform/**</code><br><code>PlatformController</code>, <code>PlatformService</code>, <code>PlatformRepository</code>, <code>PlatformBootstrap</code></td>
+              <td><a class="tech-tag" data-tech="spring" href="#tech-spring">Security @Order(1)</a> <a class="tech-tag" data-tech="redis" href="#tech-redis">Lua 限流 / 目录失效</a></td>
+            </tr>
+            <tr>
+              <td><span class="badge ok">B 端 · 商家商品</span><br><code>MERCHANT</code></td>
+              <td>强制首次改密、商品新建（店内连续 <code>product_no</code>）、多规格款式编辑（乐观锁 <code>X-Product-Version</code>）、分页筛选、160px 缩略图、单品/批量上下架、缺货扫描</td>
+              <td><code>frontend/live.html</code><br><code>DesignApp.vue</code>, <code>ProductList.vue</code>, <code>ProductEditor.vue</code>, <code>ProductPreview.vue</code>, <code>MerchantPasswordChange.vue</code>, <code>design-p0/live-api.ts</code></td>
+              <td><code>/api/merchant/products/**</code><br><code>ProductController</code>, <code>MerchantProductQueryController</code>, <code>ProductService</code>, <code>ProductMapper</code>, <code>MerchantProductQueryService</code></td>
+              <td><a class="tech-tag" data-tech="mysql" href="#tech-mysql">NEXT_VERSION 乐观锁</a> <a class="tech-tag" data-tech="redis" href="#tech-redis">世代缓存失效</a> <a class="tech-tag" data-tech="spring" href="#tech-spring">X-Expected-Tenant</a></td>
+            </tr>
+            <tr>
+              <td><span class="badge ok">B 端 · 履约与客服</span><br><code>MERCHANT</code></td>
+              <td>订单列表/发货（阻断待审取消）/取消/审批取消申请、售后工单受理/驳回/办结（退款类一步 <code>resolved</code>）、人工客服收发/主动联系买家/结单、店铺智能客服政策草稿→构建→试聊→发布→启停</td>
+              <td><code>MerchantOrders.vue</code>, <code>MerchantAfterSales.vue</code>, <code>MerchantAssistant.vue</code>, <code>SupportWorkspace.vue</code></td>
+              <td><code>/api/merchant/orders/**</code>, <code>/api/merchant/after-sales/**</code>, <code>/api/merchant/support/**</code>, <code>/api/merchant/assistant/**</code><br><code>OrderController</code>, <code>AfterSalesController</code>, <code>SupportController</code>, <code>ShopAssistantController</code></td>
+              <td><a class="tech-tag" data-tech="rag" href="#tech-rag">店铺 JSON 索引</a> <a class="tech-tag" data-tech="sse" href="#tech-sse">商家 SSE 通知</a> <a class="tech-tag" data-tech="mysql" href="#tech-mysql">生成列互斥</a></td>
+            </tr>
+            <tr>
+              <td><span class="badge warn">C 端 · 浏览与交易</span><br><code>CUSTOMER</code> / 公开</td>
+              <td>公开营业店铺与已上架商品目录/详情（无需登录）、未登录加购断点续传、顾客注册/登录/地址簿、购物车实时核算与单店合并结算、单品直购、待发货取消申请、确认收货、明细级售后申请</td>
+              <td><code>frontend/live.html</code> (<code>PublicShop.vue</code>, <code>ProductPreview.vue</code>)<br><code>frontend/orders.html</code> (<code>OrderDesign.vue</code>, <code>LiveOrders.vue</code>, <code>ShoppingCart.vue</code>, <code>OrderCheckout.vue</code>, <code>CustomerAfterSales.vue</code>, <code>cart-resume.ts</code>)</td>
+              <td><code>/api/shops/**</code>, <code>/api/customer/cart/**</code>, <code>/api/customer/orders/**</code>, <code>/api/customer/addresses/**</code><br><code>ProductController</code>, <code>CartController</code>, <code>OrderController</code>, <code>AfterSalesController</code></td>
+              <td><a class="tech-tag" data-tech="redis" href="#tech-redis">30s 目录缓存</a> <a class="tech-tag" data-tech="mysql" href="#tech-mysql">字典序锁防死锁</a> <a class="tech-tag" data-tech="vue" href="#tech-vue">sessionStorage 续传</a></td>
+            </tr>
+            <tr>
+              <td><span class="badge warn">C 端 · 双模客服</span><br><code>CUSTOMER</code></td>
+              <td>平台全局/单店智能客服多会话、流式问答、订单/店铺/政策引用/操作确认卡片（30m 倒计时）、一键跨店脱敏转人工、店铺人工客服实时对话与未读角标</td>
+              <td><code>AssistantPane.vue</code>, <code>AssistantMessageBody.vue</code>, <code>AssistantActionCard.vue</code>, <code>SupportWorkspace.vue</code>, <code>CustomerMessagesLink.vue</code>, <code>useAssistantChat.ts</code>, <code>useSupportChat.ts</code></td>
+              <td><code>/api/customer/assistant/**</code>, <code>/api/customer/support/**</code><br><code>AssistantController</code>, <code>AssistantService</code>, <code>AssistantActionDrafts</code>, <code>SupportController</code>, <code>SupportService</code></td>
+              <td><a class="tech-tag" data-tech="agent" href="#tech-agent">LangGraph 两跳路由</a> <a class="tech-tag" data-tech="mcp" href="#tech-mcp">FastMCP 8091</a> <a class="tech-tag" data-tech="sse" href="#tech-sse">双 SSE 链路</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== 板块四 ==================== -->
+    <section class="section-card" id="sec-flows">
+      <div class="section-head">
+        <div>
+          <div class="section-eyebrow">Section 04 · End-to-End Core Workflows</div>
+          <h2>板块四：6 条端到端核心流程</h2>
+        </div>
+        <span class="badge">全链路时序与状态机 · 含可折叠源码映射</span>
+      </div>
+
+      <!-- 流程 1 -->
+      <article class="flow-block searchable" id="flow-1">
+        <div class="flow-head">
+          <h3>流程 1：三端认证、多租户隔离与会话实时吊销</h3>
+          <div class="tag-row">
+            <a class="tech-tag" data-tech="spring" href="#tech-spring">Spring Security</a>
+            <a class="tech-tag" data-tech="redis" href="#tech-redis">Redis 限流/Session</a>
+            <a class="tech-tag" data-tech="mysql" href="#tech-mysql">MySQL 版本号</a>
+          </div>
+        </div>
+        <ol class="step-list">
+          <li><strong>登录前置限流</strong>：POST <code>/api/platform/login</code>、<code>/api/customer/login</code>、<code>/login</code> 先经过 <code>LoginLimitFilter</code>，调用 <code>RedisLoginAttempts.reserve</code> 执行 Lua 脚本检查 10 分钟 5 次阈值（Key 为 <code>entrance + SHA-256(remoteAddr + "\n" + canonicalUsername)</code>），超限返回 <code>429 + Retry-After</code>；密码核验通过后按窗口 UUID 精确清除。</li>
+          <li><strong>三端作用域隔离</strong>：认证成功触发 <code>changeSessionId()</code>，将 <code>SecurityContext</code> 与 CSRF Token 分别写入 <code>SessionScope.PLATFORM</code> / <code>CUSTOMER</code> / <code>MERCHANT</code> 各自的 Session 属性键；单端登出仅清理当前作用域（<code>invalidateHttpSession(false)</code>）。</li>
+          <li><strong>实时版本号复核与租户防串</strong>：每次请求在 <code>AuthorizationFilter</code> 之后由 <code>AccountAccessFilter</code> / <code>CustomerAccessFilter</code> 实时回查数据库：比对 <code>AccountPrincipal</code> 的 <code>sessionVersion</code> + <code>shopAccessVersion</code>（或顾客 <code>session_version</code>）。平台管理员封禁账号、重置密码或停用店铺会递增对应版本号，下一次请求立即清理当前作用域返回 <code>401</code>；商家写请求额外核对 <code>X-Expected-Tenant</code>，未改密商家锁定为 <code>403</code>。</li>
+        </ol>
+        <div class="diagram-box">
+          <div class="diagram-caption"><span>图 4-1 · 三端登录限流、SessionScope 隔离与双版本号实时吊销时序</span></div>
+          <svg viewBox="0 0 980 250" xmlns="http://www.w3.org/2000/svg">
+            <defs><marker id="a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#1d4ed8"/></marker></defs>
+            <rect x="20" y="14" width="140" height="32" rx="6" fill="#eff6ff" stroke="#60a5fa"/><text x="90" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">浏览器 (A/B/C)</text>
+            <rect x="230" y="14" width="160" height="32" rx="6" fill="#fef2f2" stroke="#fca5a5"/><text x="310" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="#991b1b">LoginLimitFilter/Redis</text>
+            <rect x="460" y="14" width="210" height="32" rx="6" fill="#dcfce7" stroke="#86efac"/><text x="565" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="#166534">SecurityFilterChain + AccessFilter</text>
+            <rect x="740" y="14" width="210" height="32" rx="6" fill="#dbeafe" stroke="#93c5fd"/><text x="845" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="#1e40af">MySQL (account / shop)</text>
+
+            <line x1="90" y1="46" x2="90" y2="235" stroke="#cbd5e1"/><line x1="310" y1="46" x2="310" y2="235" stroke="#cbd5e1"/>
+            <line x1="565" y1="46" x2="565" y2="235" stroke="#cbd5e1"/><line x1="845" y1="46" x2="845" y2="235" stroke="#cbd5e1"/>
+
+            <line x1="90" y1="74" x2="306" y2="74" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#a1)"/>
+            <text x="198" y="68" text-anchor="middle" font-size="11" fill="#0f172a">1. POST 登录 (IP + username)</text>
+            <line x1="310" y1="102" x2="561" y2="102" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#a1)"/>
+            <text x="435" y="96" text-anchor="middle" font-size="11" fill="#0f172a">2. Lua RESERVE 通过 (&lt;5次/10m)</text>
+            <line x1="565" y1="130" x2="841" y2="130" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#a1)"/>
+            <text x="703" y="124" text-anchor="middle" font-size="11" fill="#0f172a">3. 校验 BCrypt(≤72B) &amp; 写入独立 SessionScope</text>
+
+            <rect x="50" y="148" width="880" height="76" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="4 3"/>
+            <text x="64" y="168" font-size="11.5" font-weight="700" fill="#1e3a8a">后续请求实时复核（PlatformService 封禁/停店/改密使 version+1）</text>
+            <line x1="90" y1="186" x2="561" y2="186" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#a1)"/>
+            <text x="325" y="180" text-anchor="middle" font-size="11" fill="#0f172a">4. 携带 SESSION Cookie + X-Expected-Tenant</text>
+            <line x1="565" y1="208" x2="841" y2="208" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#a1)"/>
+            <text x="703" y="202" text-anchor="middle" font-size="11" fill="#0f172a">5. 实时回查 session_version &amp; shop_access_version; 失配则 scope.end() 返回 401</text>
+          </svg>
+        </div>
+        <details class="source-map">
+          <summary>源码映射：SecurityConfig / SessionScope / AccessFilter / RedisLoginAttempts</summary>
+          <div class="source-body">
+            <code>SecurityConfig.java</code> (4 条过滤链与 72 字节密码校验) · <code>SessionScope.java</code> · <code>AccountAccessFilter.java</code> · <code>CustomerAccessFilter.java</code> · <code>LoginLimitFilter.java</code> · <code>RedisLoginAttempts.java</code> · <code>AccountCredentialsRepository.java</code> · <code>CustomerAccounts.java</code> · <code>PlatformService.java</code>
+          </div>
+        </details>
+      </article>
+
+      <!-- 流程 2 -->
+      <article class="flow-block searchable" id="flow-2">
+        <div class="flow-head">
+          <h3>流程 2：多规格商品管理、世代缓存失效与交易履约闭环</h3>
+          <div class="tag-row">
+            <a class="tech-tag" data-tech="mysql" href="#tech-mysql">MySQL 行锁/乐观锁</a>
+            <a class="tech-tag" data-tech="redis" href="#tech-redis">PublicCatalogCache</a>
+            <a class="tech-tag" data-tech="vue" href="#tech-vue">cart-resume.ts</a>
+          </div>
+        </div>
+        <ol class="step-list">
+          <li><strong>商家写商品与乐观锁校验</strong>：<code>ProductService.updateProduct</code> 在 <code>READ_COMMITTED</code> 事务中 <code>FOR UPDATE</code> 锁定商品行，核对 <code>X-Product-Version</code>（微秒时间戳），校验款式归属及 <code>preservePendingOrderStock</code>（存在 <code>pending</code> 订单的款式不可删、不可切销售模式、库存回补不溢出），通过 <code>ProductMapper.NEXT_VERSION</code> 推进 <code>updated_at</code>。</li>
+          <li><strong>世代缓存提交后失效</strong>：商品编辑、上下架、下单扣库存、取消回补库存、平台启停店铺均发布 <code>PublicCatalogChanged</code>；<code>PublicCatalogCache.invalidate</code> 在 <code>@TransactionalEventListener(fallbackExecution=true)</code> 阶段删除 <code>&lt;ns&gt;:&lt;shop&gt;:generation</code> 键，C 端新读立即重建新世代缓存。</li>
+          <li><strong>下单防改价超卖与防死锁</strong>：未登录加购由 <code>cart-resume.ts</code> 写入 <code>sessionStorage</code> 登录后自动补发；<code>OrderService.place</code> / <code>placeFromCart</code> 先 <code>lockCustomer</code> 检查 <code>requestId</code> 幂等，再锁定营业店铺，按 <code>productId + variantKey</code> 字典序升序加行锁核对 <code>confirmedPrice</code>（不一致返回 409 携带 <code>latestPrice(s)</code>）并扣减库存。</li>
+          <li><strong>履约与取消回补</strong>：待发货（<code>pending</code>）可由顾客提交取消申请（<code>active_order</code> 生成列保证唯一待审）或商家直接取消；商家发货前校验 <code>active_order</code> 无待审申请后置为 <code>shipped</code>；待发货取消按 <code>productId</code> 升序加锁回补库存并置 <code>cancelled</code>。</li>
+        </ol>
+        <div class="diagram-box">
+          <div class="diagram-caption"><span>图 4-2 · 订单状态机、库存扣减/回补与世代缓存失效联动</span></div>
+          <svg viewBox="0 0 980 220" xmlns="http://www.w3.org/2000/svg">
+            <defs><marker id="a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#1d4ed8"/></marker></defs>
+            <rect x="24" y="55" width="150" height="58" rx="8" fill="#eff6ff" stroke="#60a5fa"/><text x="99" y="80" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">下单减库存</text><text x="99" y="99" text-anchor="middle" font-size="10.5" fill="#475569">字典序锁 + 核价</text>
+            <rect x="240" y="55" width="150" height="58" rx="8" fill="#fef3c7" stroke="#f59e0b"/><text x="315" y="80" text-anchor="middle" font-size="12.5" font-weight="700" fill="#92400e">pending (待发货)</text><text x="315" y="99" text-anchor="middle" font-size="10.5" fill="#78350f">可申请取消 / 审取消</text>
+            <rect x="470" y="55" width="160" height="58" rx="8" fill="#dbeafe" stroke="#3b82f6"/><text x="550" y="80" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e40af">shipped (已发货)</text><text x="550" y="99" text-anchor="middle" font-size="10.5" fill="#1e3a8a">可按商品行申请售后</text>
+            <rect x="720" y="55" width="170" height="58" rx="8" fill="#dcfce7" stroke="#22c55e"/><text x="805" y="80" text-anchor="middle" font-size="12.5" font-weight="700" fill="#166534">completed (已完成)</text><text x="805" y="99" text-anchor="middle" font-size="10.5" fill="#166534">可按商品行申请售后</text>
+            <rect x="240" y="150" width="220" height="52" rx="8" fill="#fee2e2" stroke="#f87171"/><text x="350" y="173" text-anchor="middle" font-size="12" font-weight="700" fill="#991b1b">cancelled (已取消)</text><text x="350" y="191" text-anchor="middle" font-size="10.5" fill="#7f1d1d">按 productId 升序回补库存</text>
+            <rect x="540" y="150" width="350" height="52" rx="8" fill="#fff" stroke="#fca5a5" stroke-dasharray="4 3"/><text x="715" y="173" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">PublicCatalogChanged → Redis DEL generation</text><text x="715" y="191" text-anchor="middle" font-size="10.5" fill="#475569">提交后失效，保障库存变化与目录页最终一致</text>
+
+            <line x1="174" y1="84" x2="236" y2="84" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#a2)"/>
+            <line x1="390" y1="84" x2="466" y2="84" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#a2)"/><text x="428" y="77" text-anchor="middle" font-size="10.5" fill="#334155">ship()</text>
+            <line x1="630" y1="84" x2="716" y2="84" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#a2)"/><text x="673" y="77" text-anchor="middle" font-size="10.5" fill="#334155">receive()</text>
+            <line x1="315" y1="113" x2="315" y2="146" stroke="#b91c1c" stroke-width="1.6" marker-end="url(#a2)"/><text x="368" y="135" font-size="10.5" fill="#991b1b">批准/商家取消</text>
+            <line x1="460" y1="176" x2="536" y2="176" stroke="#b91c1c" stroke-width="1.4" stroke-dasharray="4 2" marker-end="url(#a2)"/>
+          </svg>
+        </div>
+        <details class="source-map">
+          <summary>源码映射：ProductService / OrderService / CartService / PublicCatalogCache</summary>
+          <div class="source-body">
+            <code>ProductService.java</code> · <code>ProductMapper.java</code> · <code>PublicCatalogCache.java</code> · <code>CartService.java</code> · <code>OrderService.java</code> · <code>OrderController.java</code> · <code>cart-resume.ts</code> · <code>ShoppingCart.vue</code> · <code>OrderCheckout.vue</code>
+          </div>
+        </details>
+      </article>
+
+      <!-- 流程 3 -->
+      <article class="flow-block searchable" id="flow-3">
+        <div class="flow-head">
+          <h3>流程 3：智能客服问答、两跳硬路由与 8 工具编排</h3>
+          <div class="tag-row">
+            <a class="tech-tag" data-tech="spring" href="#tech-spring">分段短事务</a>
+            <a class="tech-tag" data-tech="sse" href="#tech-sse">SSE 流式</a>
+            <a class="tech-tag" data-tech="agent" href="#tech-agent">LangGraph 两跳路由</a>
+            <a class="tech-tag" data-tech="mcp" href="#tech-mcp">FastMCP</a>
+          </div>
+        </div>
+        <ol class="step-list">
+          <li><strong>前端发件箱与分段短事务 1（<code>prepareSend</code>）</strong>：<code>useAssistantChat</code> 携带唯一 <code>requestId</code> 调用 <code>POST /api/customer/assistant/send/stream</code>；Java 加顾客行锁，清理超过 40s 的 <code>pending</code> 超时轮次，插入 <code>customer=completed</code> + <code>agent=pending</code> 占位行并立即提交事务，向浏览器推送 <code>start</code>。</li>
+          <li><strong>快照组装与令牌签发</strong>：虚拟线程 <code>assistant-stream</code> 在事务外读取最近 4 轮历史、最多 40 笔优先排序订单（合并活跃售后与已退款状态）、当前店铺 <code>PolicyScope</code>，并由 <code>AssistantContextToken</code> 签发 60 秒有效的 <code>X-Mall-Context</code>。</li>
+          <li><strong>两跳确定性路由与 8 工具执行</strong>：Python <code>8090</code> 接收 <code>MallChat</code> 后由 <code>deterministic_tool_routing</code> 注入服务端上下文并执行首跳硬路由（<code>_mall_forced_tool</code>）与第二跳硬路由（<code>ApplicationItemSelected</code> + <code>has_after_sale_details</code> → <code>prepare_after_sale_application</code>）。8 个工具通过 <code>content_and_artifact</code> 返回模型可见字典与前端 <code>MallCards</code>，MCP 工具向 <code>8091</code> 带外传递 <code>X-Mall-Context</code>。</li>
+          <li><strong>分段短事务 2（<code>complete</code>）零信任清洗</strong>：Java 收到 <code>done</code> 后重获顾客行锁，确认占位消息仍为 <code>pending</code>（否则丢弃迟到回复），通过 <code>scopedOrderReferences</code> 补全验证工具新查出的 36 位单号归属，<code>scopedCitations</code> 过滤跨版本引用，落库 <code>completed</code> 并推送最终 <code>done</code>。</li>
+        </ol>
+        <div class="diagram-box">
+          <div class="diagram-caption"><span>图 4-3 · 分段短事务 + 两跳硬路由 + 8 工具 SSE 流式编排时序</span></div>
+          <svg viewBox="0 0 980 265" xmlns="http://www.w3.org/2000/svg">
+            <defs><marker id="a3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#1d4ed8"/></marker></defs>
+            <rect x="16" y="14" width="130" height="32" rx="6" fill="#d1fae5" stroke="#34d399"/><text x="81" y="34" text-anchor="middle" font-size="11.5" font-weight="700" fill="#065f46">Vue (ReadableStream)</text>
+            <rect x="196" y="14" width="180" height="32" rx="6" fill="#dbeafe" stroke="#60a5fa"/><text x="286" y="34" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e40af">Java AssistantService (8818)</text>
+            <rect x="436" y="14" width="220" height="32" rx="6" fill="#ede9fe" stroke="#a78bfa"/><text x="546" y="34" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b21b6">Python LangGraph + Qwen (8090)</text>
+            <rect x="720" y="14" width="240" height="32" rx="6" fill="#fef3c7" stroke="#fbbf24"/><text x="840" y="34" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">FastMCP (8091) → /internal/mall-tools</text>
+
+            <line x1="81" y1="46" x2="81" y2="250" stroke="#cbd5e1"/><line x1="286" y1="46" x2="286" y2="250" stroke="#cbd5e1"/>
+            <line x1="546" y1="46" x2="546" y2="250" stroke="#cbd5e1"/><line x1="840" y1="46" x2="840" y2="250" stroke="#cbd5e1"/>
+
+            <line x1="81" y1="74" x2="282" y2="74" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#a3)"/>
+            <text x="181" y="68" text-anchor="middle" font-size="10.5" fill="#0f172a">1. POST /send/stream (requestId)</text>
+            <line x1="282" y1="98" x2="85" y2="98" stroke="#0284c7" stroke-width="1.5" marker-end="url(#a3)"/>
+            <text x="184" y="92" text-anchor="middle" font-size="10.5" fill="#075985">2. 短事务 prepareSend → SSE: start</text>
+            <line x1="286" y1="126" x2="542" y2="126" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#a3)"/>
+            <text x="414" y="120" text-anchor="middle" font-size="10.5" fill="#0f172a">3. 快照 + 60s contextToken → /chat/stream</text>
+            <line x1="546" y1="154" x2="836" y2="154" stroke="#b45309" stroke-width="1.5" marker-end="url(#a3)"/>
+            <text x="691" y="148" text-anchor="middle" font-size="10.5" fill="#92400e">4. 两跳路由锁 tool_choice → 带外 X-Mall-Context</text>
+            <line x1="836" y1="180" x2="550" y2="180" stroke="#0f766e" stroke-width="1.5" marker-end="url(#a3)"/>
+            <text x="691" y="174" text-anchor="middle" font-size="10.5" fill="#115e59">5. content_and_artifact (字典 + MallCards)</text>
+            <line x1="542" y1="208" x2="290" y2="208" stroke="#0284c7" stroke-width="1.5" marker-end="url(#a3)"/>
+            <text x="416" y="202" text-anchor="middle" font-size="10.5" fill="#075985">6. status / token / done (卡片载荷)</text>
+            <line x1="282" y1="234" x2="85" y2="234" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#a3)"/>
+            <text x="184" y="228" text-anchor="middle" font-size="10.5" fill="#0f172a">7. 短事务 complete() 清洗落库 → SSE: done</text>
+          </svg>
+        </div>
+        <details class="source-map">
+          <summary>源码映射：AssistantService / AssistantAgentClient / mall_support_agent / mall_tools</summary>
+          <div class="source-body">
+            <code>AssistantController.java</code> · <code>AssistantService.java</code> · <code>AssistantAgentClient.java</code> · <code>AssistantContextToken.java</code> · <code>mall_internal.py</code> · <code>customer_support_agent.py</code> · <code>mall_support_agent.py</code> · <code>mall_tools.py</code> · <code>useAssistantChat.ts</code>
+          </div>
+        </details>
+      </article>
+
+      <!-- 流程 4 -->
+      <article class="flow-block searchable" id="flow-4">
+        <div class="flow-head">
+          <h3>流程 4：MCP 实时查单 → 多轮消歧 → 二次确认卡片 → 仅退款落库与状态回流</h3>
+          <div class="tag-row">
+            <a class="tech-tag" data-tech="mcp" href="#tech-mcp">FastMCP</a>
+            <a class="tech-tag" data-tech="agent" href="#tech-agent">多轮消歧</a>
+            <a class="tech-tag" data-tech="mysql" href="#tech-mysql">active_line 互斥</a>
+            <a class="tech-tag" data-tech="vue" href="#tech-vue">AssistantActionCard</a>
+          </div>
+        </div>
+        <ol class="step-list">
+          <li><strong>实时查单与多品消歧</strong>：顾客发起售后请求，MCP 工具 <code>check_refund_eligibility</code> 返回逐行 <code>lineNumber</code>、<code>eligible</code> 与 <code>refundSucceeded</code>。若订单包含多件商品，<code>_application_line</code> 跨轮匹配“第 N 件”、款式名或商品名词干；无法唯一确认时返回 <code>ApplicationItemChoices</code> 引导选品；唯一确定时返回 <code>ApplicationItemSelected</code>。</li>
+          <li><strong>第二跳硬路由与服务端防呆校验</strong>：当 <code>ApplicationItemSelected</code> 与 <code>has_after_sale_details</code> 同时满足，中间件强制调用 <code>prepare_after_sale_application</code>。<code>_prepare_action</code> 二次核验商品行未退款并强制用上下文核验的 <code>lineNumber</code> 覆盖模型参数，经 MCP 调用 Java <code>/internal/mall-tools/action-drafts/after-sale</code>。</li>
+          <li><strong>草稿卡片生成与 30 分钟倒计时</strong>：Java <code>AssistantActionDrafts.prepare</code> 校验 <code>pending</code> 占位轮次活性与本轮 <code>(thread_id, request_id)</code> 幂等性，调用 <code>AfterSalesService.quote</code> 核算实付金额 <code>refundCents</code>，落库 30 分钟有效的 <code>assistant_action_draft</code>；前端 <code>AssistantActionCard.vue</code> 渲染确认按钮并启动本地 <code>expiresAt</code> 倒计时。</li>
+          <li><strong>二次确认落库与商家同意回流</strong>：顾客点击「确认提交」调用 <code>POST /api/customer/assistant/actions/{draftId}/confirm</code>，<code>AssistantActionDrafts.resolve</code> 加草稿行锁后调用 <code>AfterSalesService.create</code> 写入 <code>mall_after_sale</code>（受生成列 <code>active_line</code> 唯一索引保护）；商家在工作台点击同意（<code>accept</code>）时，<code>refund_only</code> / <code>return_refund</code> 工单一步直达 <code>resolved</code>（<code>result="退款成功"</code>），顾客端历史拉取通过 <code>AssistantActionDrafts.find</code> 实时关联合成 <code>refundSucceeded=true</code>，卡片徽标自动刷新为「退款成功」。</li>
+        </ol>
+        <div class="diagram-box">
+          <div class="diagram-caption"><span>图 4-4 · 操作确认卡片（ActionDraft）与仅退款工单双状态机闭环</span></div>
+          <svg viewBox="0 0 980 215" xmlns="http://www.w3.org/2000/svg">
+            <defs><marker id="a4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#1d4ed8"/></marker></defs>
+            <rect x="20" y="34" width="175" height="58" rx="8" fill="#fef3c7" stroke="#f59e0b"/><text x="107" y="58" text-anchor="middle" font-size="12" font-weight="700" fill="#92400e">Draft: pending (30m)</text><text x="107" y="77" text-anchor="middle" font-size="10.5" fill="#78350f">MCP prepare 生成 · 未改业务库</text>
+            <rect x="260" y="16" width="165" height="44" rx="8" fill="#dcfce7" stroke="#22c55e"/><text x="342" y="42" text-anchor="middle" font-size="12" font-weight="700" fill="#166534">Draft: confirmed</text>
+            <rect x="260" y="74" width="165" height="40" rx="8" fill="#f1f5f9" stroke="#94a3b8"/><text x="342" y="98" text-anchor="middle" font-size="11.5" font-weight="700" fill="#475569">cancelled / expired</text>
+
+            <rect x="495" y="16" width="190" height="58" rx="8" fill="#dbeafe" stroke="#3b82f6"/><text x="590" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="#1e40af">AfterSale: pending</text><text x="590" y="59" text-anchor="middle" font-size="10.5" fill="#1e3a8a">active_line 唯一约束占位</text>
+            <rect x="755" y="16" width="205" height="58" rx="8" fill="#ccfbf1" stroke="#14b8a6"/><text x="857" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="#115e59">resolved (退款成功)</text><text x="857" y="59" text-anchor="middle" font-size="10.5" fill="#115e59">仅退款/退货退款一步完结</text>
+
+            <rect x="495" y="134" width="465" height="60" rx="8" fill="#eff6ff" stroke="#93c5fd"/>
+            <text x="512" y="158" font-size="11.5" font-weight="700" fill="#1e3a8a">状态回流：AssistantActionDrafts.find() 实时联表投影</text>
+            <text x="512" y="177" font-size="11" fill="#334155">检测 mall_after_sale.status='resolved' → refundSucceeded=true → 卡片徽标显示「退款成功」</text>
+
+            <line x1="195" y1="54" x2="256" y2="38" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#a4)"/>
+            <line x1="195" y1="74" x2="256" y2="94" stroke="#64748b" stroke-width="1.5" marker-end="url(#a4)"/>
+            <line x1="425" y1="38" x2="491" y2="38" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#a4)"/><text x="458" y="31" text-anchor="middle" font-size="10" fill="#334155">create()</text>
+            <line x1="685" y1="45" x2="751" y2="45" stroke="#0f766e" stroke-width="1.6" marker-end="url(#a4)"/><text x="718" y="38" text-anchor="middle" font-size="10" fill="#115e59">accept()</text>
+            <line x1="857" y1="74" x2="857" y2="130" stroke="#1d4ed8" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#a4)"/>
+          </svg>
+        </div>
+        <details class="source-map">
+          <summary>源码映射：AssistantActionDrafts / AfterSalesService / MallInternalToolsController / AssistantActionCard</summary>
+          <div class="source-body">
+            <code>AssistantActionDrafts.java</code> · <code>AfterSalesService.java</code> · <code>MallInternalToolsController.java</code> · <code>mall_mcp/tools.py</code> · <code>mall_tools.py</code> (_application_history / _application_line / _prepare_action) · <code>AssistantActionCard.vue</code>
+          </div>
+        </details>
+      </article>
+
+      <!-- 流程 5 -->
+      <article class="flow-block searchable" id="flow-5">
+        <div class="flow-head">
+          <h3>流程 5：平台 RAG 与多店铺政策「草稿 → 异步构建 → 试聊门禁 → 发布 → 启停」闭环</h3>
+          <div class="tag-row">
+            <a class="tech-tag" data-tech="rag" href="#tech-rag">Chroma + FastEmbed</a>
+            <a class="tech-tag" data-tech="spring" href="#tech-spring">@Scheduled 租约</a>
+            <a class="tech-tag" data-tech="vue" href="#tech-vue">MerchantAssistant</a>
+          </div>
+        </div>
+        <ol class="step-list">
+          <li><strong>保存不可变草稿</strong>：商家在 <code>MerchantAssistant.vue</code> 编辑发货时效、快递、包邮、售后说明及最多 30 条 FAQ，调用 <code>PUT /api/merchant/assistant/draft</code>。<code>ShopAssistantPolicies.save</code> 校验 <code>expectedDraftId</code> 防多人覆盖，生成新 UUID 版本写入 <code>shop_assistant_policy(build_status='pending')</code> 并更新 <code>shop_assistant_settings.draft_id</code>。</li>
+          <li><strong>90 秒分布式租约异步构建</strong>：<code>ShopAssistantPolicies.buildNext</code>（<code>@Scheduled(fixedDelay=1500)</code>）先通过 CAS 将 <code>build_after</code> 推迟 90 秒抢占构建权，再调用 Python <code>PUT /internal/mall/policy-index</code>；Python 在工作线程中计算 SHA-256 指纹与 <code>bge-small-zh-v1.5</code> 向量，经 <code>NamedTemporaryFile + fsync + os.link</code> 原子写入 <code>data/mall-policy/&lt;shop_id&gt;/&lt;version_id&gt;.json</code>，Java 回写 <code>ready</code> 或 <code>failed</code>（支持 <code>retry</code>）。</li>
+          <li><strong>试聊门禁与正式发布</strong>：仅当 <code>build_status='ready'</code> 时允许试聊（<code>POST /draft/{id}/preview</code> 构造虚拟订单且不签发 <code>contextToken</code>）；试聊成功将 <code>previewed</code> 置为 <code>TRUE</code> 后方可执行 <code>publish</code> 切换 <code>active_id</code>，再由 <code>PUT /enabled</code> 独立控制 C 端智能客服开关。</li>
+        </ol>
+        <div class="diagram-box">
+          <div class="diagram-caption"><span>图 4-5 · 店铺政策版本生命周期与原子落盘状态机</span></div>
+          <svg viewBox="0 0 980 155" xmlns="http://www.w3.org/2000/svg">
+            <defs><marker id="a5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#1d4ed8"/></marker></defs>
+            <rect x="20" y="38" width="145" height="54" rx="8" fill="#eff6ff" stroke="#60a5fa"/><text x="92" y="61" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">save() 新建草稿</text><text x="92" y="79" text-anchor="middle" font-size="10.5" fill="#475569">status = pending</text>
+            <rect x="215" y="38" width="165" height="54" rx="8" fill="#fef3c7" stroke="#f59e0b"/><text x="297" y="61" text-anchor="middle" font-size="12" font-weight="700" fill="#92400e">buildNext() 90s 租约</text><text x="297" y="79" text-anchor="middle" font-size="10.5" fill="#78350f">fsync + os.link 落盘</text>
+            <rect x="430" y="38" width="140" height="54" rx="8" fill="#ccfbf1" stroke="#14b8a6"/><text x="500" y="61" text-anchor="middle" font-size="12" font-weight="700" fill="#115e59">build = ready</text><text x="500" y="79" text-anchor="middle" font-size="10.5" fill="#115e59">解锁试聊入口</text>
+            <rect x="620" y="38" width="150" height="54" rx="8" fill="#dbeafe" stroke="#3b82f6"/><text x="695" y="61" text-anchor="middle" font-size="12" font-weight="700" fill="#1e40af">preview() 试聊门禁</text><text x="695" y="79" text-anchor="middle" font-size="10.5" fill="#1e3a8a">previewed = true</text>
+            <rect x="820" y="38" width="140" height="54" rx="8" fill="#dcfce7" stroke="#22c55e"/><text x="890" y="61" text-anchor="middle" font-size="12" font-weight="700" fill="#166534">publish &amp; enable</text><text x="890" y="79" text-anchor="middle" font-size="10.5" fill="#166534">切换 active_id</text>
+            <text x="297" y="122" text-anchor="middle" font-size="10.5" fill="#b91c1c">失败则置 failed → 商家可点击 retry() 重入 pending</text>
+
+            <line x1="165" y1="65" x2="211" y2="65" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#a5)"/>
+            <line x1="380" y1="65" x2="426" y2="65" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#a5)"/>
+            <line x1="570" y1="65" x2="616" y2="65" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#a5)"/>
+            <line x1="770" y1="65" x2="816" y2="65" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#a5)"/>
+          </svg>
+        </div>
+        <details class="source-map">
+          <summary>源码映射：ShopAssistantPolicies / shop_policy.py / rag.py / MerchantAssistant.vue</summary>
+          <div class="source-body">
+            <code>ShopAssistantController.java</code> · <code>ShopAssistantPolicies.java</code> · <code>shop_policy.py</code> · <code>rag.py</code> · <code>mall_tools.py</code> (policy / shop_policy_question) · <code>MerchantAssistant.vue</code>
+          </div>
+        </details>
+      </article>
+
+      <!-- 流程 6 -->
+      <article class="flow-block searchable" id="flow-6">
+        <div class="flow-head">
+          <h3>流程 6：智能客服转人工（跨店隐私清洗）与双端人工消息同步</h3>
+          <div class="tag-row">
+            <a class="tech-tag" data-tech="spring" href="#tech-spring">AssistantService.handoffQuestion</a>
+            <a class="tech-tag" data-tech="redis" href="#tech-redis">CustomerUnreadCache / PubSub</a>
+            <a class="tech-tag" data-tech="sse" href="#tech-sse">SupportNotifications</a>
+          </div>
+        </div>
+        <ol class="step-list">
+          <li><strong>跨店隐私清洗（<code>handoffQuestion</code>）</strong>：无论是顾客主动点击转人工（<code>POST /api/customer/assistant/handoff</code>）还是模型返回 <code>Handoff</code> 意图，<code>AssistantService.handoffQuestion</code> 在 <code>contextAfter</code> 之后逆序回溯顾客消息：先用 <code>TRANSFER_ONLY</code> 正则跳过“帮我转人工客服”等无实质内容短句；再校验关联订单归属、NFKC 归一化后文本是否提及<strong>其他店铺名</strong>或正则匹配到<strong>非本店订单号</strong>——任一命中即置 <code>question=null</code>，只向目标店铺投递纯<code>【智能客服转接】</code>+ 本店订单摘要，严防跨店隐私泄露。</li>
+          <li><strong>幂等桥接与双端水位线</strong>：转人工生成确定性请求 ID（<code>UUID.nameUUIDFromBytes("assistant:" + request)</code>）调用 <code>SupportService.handoffFromAssistant</code> 投递至 <code>support_thread</code>；双端各自维护已读游标（<code>customer_seen</code> / <code>merchant_seen</code>）与软删除水位线（<code>customer_deleted_through</code> / <code>merchant_deleted_through</code>）。</li>
+          <li><strong>实时同步与未读淘汰</strong>：商家回复后，<code>CustomerUnreadCache.evictAfterCommit</code> 先于 <code>SupportNotifications.publish</code> 执行删除未读缓存；Redis Pub/Sub 广播 <code>customer:&lt;id&gt;</code> 后，顾客端 <code>EventSource</code> 收到 <code>support-change</code> 立即拉取最新消息与未读数。</li>
+        </ol>
+        <div class="diagram-box">
+          <div class="diagram-caption"><span>图 4-6 · 跨店隐私清洗转人工与 Redis Pub/Sub 双端同步时序</span></div>
+          <svg viewBox="0 0 980 210" xmlns="http://www.w3.org/2000/svg">
+            <defs><marker id="a6" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#1d4ed8"/></marker></defs>
+            <rect x="20" y="18" width="180" height="52" rx="8" fill="#ede9fe" stroke="#a78bfa"/><text x="110" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="#5b21b6">AssistantService.handoff</text><text x="110" y="58" text-anchor="middle" font-size="10.5" fill="#475569">handoffQuestion() 清洗</text>
+            <rect x="255" y="18" width="215" height="52" rx="8" fill="#dbeafe" stroke="#60a5fa"/><text x="362" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="#1e40af">SupportService.handoffFromAssistant</text><text x="362" y="58" text-anchor="middle" font-size="10.5" fill="#334155">幂等投递 support_thread</text>
+            <rect x="525" y="18" width="200" height="52" rx="8" fill="#fee2e2" stroke="#fca5a5"/><text x="625" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="#991b1b">Redis Pub/Sub &amp; Unread</text><text x="625" y="58" text-anchor="middle" font-size="10.5" fill="#7f1d1d">afterCommit 删未读 → 广播</text>
+            <rect x="780" y="18" width="180" height="52" rx="8" fill="#e0f2fe" stroke="#38bdf8"/><text x="870" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="#075985">双端 EventSource</text><text x="870" y="58" text-anchor="middle" font-size="10.5" fill="#0369a1">support-change → 拉取同步</text>
+
+            <rect x="20" y="114" width="940" height="76" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="4 3"/>
+            <text x="36" y="136" font-size="11.5" font-weight="700" fill="#1e3a8a">handoffQuestion 三重隐私拦截规则：</text>
+            <text x="36" y="156" font-size="11" fill="#334155">① TRANSFER_ONLY 跳过纯“转人工”短句 → ② 校验 candidate.userOrder/replyOrder 均属于目标 shopId → ③ NFKC 归一化后文本含其他店铺名或非本店订单号则置 null</text>
+            <text x="36" y="175" font-size="11" fill="#475569">长连接保活：SupportNotifications 每 20s 心跳调用 SupportStreamAccess 复核分布式会话，登出/封禁/停店立即断流；无 Redis 自动 204 降级 30s 轮询</text>
+
+            <line x1="200" y1="44" x2="251" y2="44" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#a6)"/>
+            <line x1="470" y1="44" x2="521" y2="44" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#a6)"/>
+            <line x1="725" y1="44" x2="776" y2="44" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#a6)"/>
+          </svg>
+        </div>
+        <details class="source-map">
+          <summary>源码映射：AssistantService / SupportService / SupportNotifications / CustomerUnreadCache</summary>
+          <div class="source-body">
+            <code>AssistantService.java</code> (transfer / handoffQuestion) · <code>SupportService.java</code> · <code>SupportController.java</code> · <code>SupportNotifications.java</code> · <code>SupportStreamAccess.java</code> · <code>CustomerUnreadCache.java</code> · <code>support-events.ts</code> · <code>useSupportChat.ts</code>
+          </div>
+        </details>
+      </article>
+    </section>
+
+    <!-- ==================== 板块五 ==================== -->
+    <section class="section-card searchable" id="sec-db">
+      <div class="section-head">
+        <div>
+          <div class="section-eyebrow">Section 05 · Database Schema &amp; Concurrency Constraints</div>
+          <h2>板块五：核心数据库表与并发/幂等约束速查</h2>
+        </div>
+        <div class="tag-row">
+          <a class="tech-tag" data-tech="mysql" href="#tech-mysql">MySQL 8.4 · Flyway V1 基线 + V2</a>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>业务域</th>
+              <th>数据表名</th>
+              <th>关键字段与生成列</th>
+              <th>唯一索引 / 并发锁与幂等约束</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td rowspan="3"><span class="badge">商品域</span></td>
+              <td><code>product</code></td>
+              <td><code>id</code>, <code>tenant_id</code>, <code>product_no</code>, <code>price_cents</code>, <code>stock</code>, <code>published</code>, <code>updated_at TIMESTAMP(6)</code></td>
+              <td><code>UNIQUE (tenant_id, product_no)</code>；<code>updated_at</code> 充当微秒单调递增乐观锁版本戳；<code>FOR UPDATE</code> 行锁</td>
+            </tr>
+            <tr>
+              <td><code>product_number_sequence</code></td>
+              <td><code>tenant_id</code>, <code>next_product_no</code></td>
+              <td><code>PRIMARY KEY (tenant_id)</code>；新增商品时通过 UPSERT + <code>FOR UPDATE</code> 分配店内连续 <code>product_no</code></td>
+            </tr>
+            <tr>
+              <td><code>product_variant</code></td>
+              <td><code>id</code>, <code>product_id</code>, <code>price_cents</code>, <code>stock</code>, <code>position</code></td>
+              <td>主表聚合各款式最低价与总库存；待付款订单引用的款式禁止删除或切单款</td>
+            </tr>
+            <tr>
+              <td rowspan="6"><span class="badge ok">订单与售后域</span></td>
+              <td><code>customer_cart_item</code> &amp;<br><code>customer_cart_add_request</code></td>
+              <td><code>variant_key</code> (无规格为空串 <code>''</code>), <code>quantity</code>, <code>added_quantity</code></td>
+              <td><code>UNIQUE (customer_id, product_id, variant_key)</code>；<code>PRIMARY KEY (customer_id, request_id)</code> 保证加购重试幂等</td>
+            </tr>
+            <tr>
+              <td><code>mall_order</code></td>
+              <td><code>number</code>, <code>customer_id</code>, <code>shop_id</code>, <code>request_id</code>, <code>status</code>, <code>total_cents</code></td>
+              <td><code>UNIQUE order_request_idx(customer_id, request_id)</code> 防重复下单；<code>FOR UPDATE</code> 锁订单推进状态</td>
+            </tr>
+            <tr>
+              <td><code>mall_order_item</code> &amp;<br><code>mall_order_line</code></td>
+              <td><code>order_number</code>, <code>line_number</code>, <code>product_id</code>, <code>variant_id</code>, <code>price_cents</code>, <code>quantity</code></td>
+              <td><code>mall_order_item</code>（历史单品表）与 <code>mall_order_line</code>（多行表，<code>PK(order_number, line_number)</code>）通过 <code>UNION ALL</code> 统一读取</td>
+            </tr>
+            <tr>
+              <td><code>mall_order_cancellation</code></td>
+              <td><code>order_number</code>, <code>cancelled_by</code> (<code>customer</code>|<code>merchant</code>), <code>reason</code></td>
+              <td><code>PRIMARY KEY (order_number)</code> 记录终态取消归因</td>
+            </tr>
+            <tr>
+              <td><code>mall_order_cancel_request</code></td>
+              <td><code>id</code>, <code>order_number</code>, <code>status</code>, <code>active_order</code> (<code>STORED GENERATED</code>: <code>pending</code> 时为 <code>order_number</code>)</td>
+              <td><code>UNIQUE cancel_request_active_idx(active_order)</code> 数据库级阻断同一订单并发提交多条待审取消申请</td>
+            </tr>
+            <tr>
+              <td><code>mall_after_sale</code></td>
+              <td><code>id</code>, <code>order_number</code>, <code>line_number</code>, <code>status</code>, <code>type</code> (<code>refund_only</code>|<code>return_refund</code>|<code>after_sale</code>), <code>refund_cents</code>, <code>active_line</code> (<code>STORED GENERATED</code>)</td>
+              <td><code>UNIQUE after_sale_active_line_idx(order_number, active_line)</code>（<code>pending/accepted</code> 非空）阻断同明细行并发重提；<code>resolved</code> 退款工单业务层永久阻断再申</td>
+            </tr>
+            <tr>
+              <td rowspan="6"><span class="badge warn">客服与草案域</span></td>
+              <td><code>support_thread</code> &amp;<br><code>support_message</code></td>
+              <td><code>status</code> (<code>waiting</code>|<code>replied</code>|<code>closed</code>), <code>last_message</code>, <code>customer_seen</code>, <code>merchant_seen</code>, <code>*_deleted_through</code></td>
+              <td><code>UNIQUE support_message_request_idx(thread_id, sender, request_id)</code> 消息幂等；单侧软删除水位线与未读游标独立</td>
+            </tr>
+            <tr>
+              <td><code>assistant_thread</code> &amp;<br><code>assistant_message</code></td>
+              <td><code>shop_id</code> (NULL 为平台), <code>agent_thread_id</code>, <code>context_after</code>, <code>deleted_at</code>, <code>status</code> (<code>pending</code>|<code>completed</code>|<code>failed</code>), <code>payload_json</code></td>
+              <td><code>UNIQUE assistant_message_request_idx(thread_id, sender, request_id)</code>；40 秒超时自动降级，同会话仅允许 1 条 <code>pending</code></td>
+            </tr>
+            <tr>
+              <td><code>assistant_action_draft</code></td>
+              <td><code>id</code>, <code>customer_id</code>, <code>thread_id</code>, <code>request_id</code>, <code>kind</code>, <code>refund_cents</code>, <code>status</code>, <code>expires_at</code>, <code>result_ref_id</code></td>
+              <td><code>UNIQUE assistant_draft_turn_idx(thread_id, request_id)</code> 单轮仅一张卡片；<code>FOR UPDATE</code> 确认/取消幂等</td>
+            </tr>
+            <tr>
+              <td><code>shop_assistant_settings</code> &amp;<br><code>shop_assistant_policy</code></td>
+              <td><code>enabled</code>, <code>draft_id</code>, <code>active_id</code>, <code>build_status</code>, <code>build_after</code>, <code>previewed</code></td>
+              <td><code>shop_assistant_settings</code> 行锁串行化改草稿/发布/启停；<code>build_after</code> 推进 90 秒作为多实例构建租约；<code>enabled DEFAULT TRUE</code>（Flyway V2 修正），无设置行时读取侧以 <code>COALESCE(settings.enabled, TRUE)</code> 与 <code>Live(true, null)</code> 兜底，新店默认开启智能客服</td>
+            </tr>
+            <tr>
+              <td rowspan="3"><span class="badge danger">平台与安全域</span></td>
+              <td><code>platform_shop</code> &amp;<br><code>platform_account</code></td>
+              <td><code>access_version</code>, <code>role</code> (<code>MERCHANT</code>|<code>PLATFORM_ADMIN</code>), <code>must_change_password</code>, <code>session_version</code></td>
+              <td><code>CHECK</code> 约束商家必绑 <code>shop_id</code>、管理员禁止绑店；<code>session_version</code> 与 <code>access_version</code> 驱动实时踢下线</td>
+            </tr>
+            <tr>
+              <td><code>platform_audit</code></td>
+              <td><code>operation</code>, <code>target</code>, <code>operator</code>, <code>result</code>, <code>reason</code></td>
+              <td>记录开店、启停、改密与封禁等敏感治理审计流水</td>
+            </tr>
+            <tr>
+              <td><code>customer_account</code> &amp;<br><code>customer_account_access</code></td>
+              <td><code>id</code>, <code>username</code>, <code>nickname</code>, <code>enabled</code>, <code>session_version</code></td>
+              <td><code>customer_account</code> 主键 <code>FOR UPDATE</code> 被 <code>CartService.lockCustomer</code> 复用为顾客级串行化排他锁</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== 板块六 ==================== -->
+    <section class="section-card searchable" id="sec-map">
+      <div class="section-head">
+        <div>
+          <div class="section-eyebrow">Section 06 · Source Map, Review Paths &amp; Local Ops</div>
+          <h2>板块六：双仓库源码地图、按链路阅读指南与本机运行速查</h2>
+        </div>
+      </div>
+
+      <h3 style="margin:0 0 8px;font-size:15px;">6.1 双仓库模块目录职责表</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>仓库与目录</th><th>职责说明</th><th>核心文件示例</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>星河电商平台/src/main/java/com/commerceai/security</code></td>
+              <td>4 条安全过滤链、三端 <code>SessionScope</code> 隔离、Redis Lua 限流、双版本号实时鉴权与 SSE 会话探针</td>
+              <td><code>SecurityConfig.java</code>, <code>SessionScope.java</code>, <code>AccountAccessFilter.java</code>, <code>RedisLoginAttempts.java</code>, <code>SupportStreamAccess.java</code></td>
+            </tr>
+            <tr>
+              <td><code>星河电商平台/src/main/java/com/commerceai/platform</code></td>
+              <td>A 端平台治理（开店/启停/账号/审计）与默认演示店铺/管理员引导初始化</td>
+              <td><code>PlatformController.java</code>, <code>PlatformService.java</code>, <code>PlatformRepository.java</code>, <code>PlatformBootstrap.java</code></td>
+            </tr>
+            <tr>
+              <td><code>星河电商平台/src/main/java/com/commerceai/product</code></td>
+              <td>B 端商品/多款式写读、160px 缩略图、微秒乐观锁与 C 端世代 Redis 目录缓存</td>
+              <td><code>ProductController.java</code>, <code>ProductService.java</code>, <code>ProductMapper.java</code>, <code>PublicCatalogCache.java</code>, <code>MerchantProductQueryService.java</code></td>
+            </tr>
+            <tr>
+              <td><code>星河电商平台/src/main/java/com/commerceai/order</code></td>
+              <td>购物车、订单、售后工单、人工客服、智能客服编排、MCP 内部回调、操作草案、店铺政策发布与未读/SSE 通知</td>
+              <td><code>OrderService.java</code>, <code>CartService.java</code>, <code>AfterSalesService.java</code>, <code>AssistantService.java</code>, <code>MallInternalToolsController.java</code>, <code>AssistantActionDrafts.java</code>, <code>ShopAssistantPolicies.java</code>, <code>SupportNotifications.java</code></td>
+            </tr>
+            <tr>
+              <td><code>星河电商平台/frontend/src/{platform-design,design-p0,order-design}</code></td>
+              <td>A 端平台管理、B 端商品/订单/售后/政策工作台、C 端商城/购物车/订单/双模客服前端</td>
+              <td><code>PlatformApp.vue</code>, <code>DesignApp.vue</code>, <code>MerchantAssistant.vue</code>, <code>OrderDesign.vue</code>, <code>useAssistantChat.ts</code>, <code>AssistantActionCard.vue</code>, <code>format-message.ts</code></td>
+            </tr>
+            <tr>
+              <td><code>agent客服/src/{service,agents,customer_support,mall_mcp}</code></td>
+              <td>FastAPI 内部网关、LangGraph 两跳硬路由、8 工具与本地混合 RAG、不可变店铺政策 JSON、独立 8091 FastMCP Server</td>
+              <td><code>mall_internal.py</code>, <code>customer_support_agent.py</code>, <code>mall_support_agent.py</code>, <code>mall_tools.py</code>, <code>rag.py</code>, <code>shop_policy.py</code>, <code>mall_mcp/server.py</code>, <code>mall_mcp/tools.py</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 style="margin:16px 0 8px;font-size:15px;">6.2 按链路审查代码的 4 条推荐阅读路径</h3>
+      <div class="tech-cols">
+        <div class="sub-panel">
+          <h4>① 认证安全链（约 15 分钟）</h4>
+          <ul>
+            <li><code>SecurityConfig.java</code> → <code>SessionScope.java</code> → <code>LoginLimitFilter.java</code> &amp; <code>RedisLoginAttempts.java</code> → <code>AccountAccessFilter.java</code> &amp; <code>CustomerAccessFilter.java</code> → <code>SupportStreamAccess.java</code></li>
+          </ul>
+        </div>
+        <div class="sub-panel">
+          <h4>② 交易库存链（约 20 分钟）</h4>
+          <ul>
+            <li><code>ProductService.java</code> &amp; <code>ProductMapper.java</code> → <code>PublicCatalogCache.java</code> → <code>cart-resume.ts</code> → <code>CartService.java</code> → <code>OrderService.java</code> (<code>place</code> / <code>placeFromCart</code> / <code>cancelPending</code>)</li>
+          </ul>
+        </div>
+        <div class="sub-panel">
+          <h4>③ 智能客服 MCP 仅退款链（约 25 分钟）</h4>
+          <ul>
+            <li><code>AssistantService.java</code> &amp; <code>AssistantContextToken.java</code> → <code>mall_internal.py</code> → <code>customer_support_agent.py</code> (<code>deterministic_tool_routing</code>) → <code>mall_tools.py</code> → <code>mall_mcp/tools.py</code> → <code>MallInternalToolsController.java</code> → <code>AssistantActionDrafts.java</code> → <code>AfterSalesService.java</code></li>
+          </ul>
+        </div>
+        <div class="sub-panel">
+          <h4>④ 多店铺政策 RAG 链（约 15 分钟）</h4>
+          <ul>
+            <li><code>MerchantAssistant.vue</code> → <code>ShopAssistantPolicies.java</code> (<code>save</code> / <code>buildNext</code> / <code>preview</code> / <code>publish</code>) → <code>mall_internal.py</code> (<code>/policy-index</code>) → <code>shop_policy.py</code> &amp; <code>rag.py</code> → <code>mall_tools.py</code> (<code>policy</code>)</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3 style="margin:16px 0 8px;font-size:15px;">6.3 本机三端口启动、关键环境变量与健康排查速查</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>服务 / 端口</th><th>本机启动方式</th><th>关键环境变量开关</th><th>健康检查与日志位置</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Java 商城<br><code>127.0.0.1:8818</code></td>
+              <td>双击 <code>启动星河商城.command</code>（或 <code>.local-deploy/start.sh</code>；通过 <code>launchctl</code> 托管 <code>com.xinghe.local.mysql</code> (:3307) 与 <code>com.xinghe.local.app</code>）；开发联调可加 <code>--spring.profiles.active=redis-session</code></td>
+              <td><code>XINGHE_DB_HOST/PORT/NAME/USER/PASSWORD</code><br><code>XINGHE_PLATFORM_ADMIN_USERNAME/PASSWORD</code><br><code>XINGHE_ASSISTANT_BASE_URL</code> (默认 <code>http://127.0.0.1:8090</code>)<br><code>XINGHE_ASSISTANT_AUTH_SECRET</code><br><code>XINGHE_MALL_TOOLS_SECRET</code><br><code>XINGHE_MALL_ACTION_DRAFTS_ENABLED=true</code></td>
+              <td>探活：<code>curl -fsS http://127.0.0.1:8818/live.html</code><br>日志：<code>~/.local/xinghe/app.log</code> 与 <code>com.xinghe.local.app.out.log</code></td>
+            </tr>
+            <tr>
+              <td>Python Agent<br><code>127.0.0.1:8090</code><br>+ FastMCP<br><code>127.0.0.1:8091/mcp</code></td>
+              <td>双击 <code>启动Agent客服.command</code>（内部以 <code>.venv/bin/python scripts/run_vue_local.py --no-build</code> 启动 <code>8090</code>，若 <code>MALL_MCP_ENABLED=true</code> 则由 lifespan 自动拉起 <code>-m mall_mcp --watch-parent</code> 监听 <code>8091</code>）</td>
+              <td><code>MALL_AUTH_SECRET</code>（与 Java <code>AUTH_SECRET</code> 同值）<br><code>MALL_TOOLS_SECRET</code>（与 Java <code>TOOLS_SECRET</code> 同值）<br><code>MALL_MCP_ENABLED=true</code> / <code>MALL_MCP_PORT=8091</code><br><code>MALL_ACTION_DRAFTS_ENABLED=true</code><br><code>MALL_JAVA_BASE_URL=http://127.0.0.1:8818</code><br><code>MALL_SUPPORT_MODE=qwen</code> / <code>DASHSCOPE_*</code></td>
+              <td>探活：<br><code>curl -fsS http://127.0.0.1:8090/health</code><br><code>curl -fsS http://127.0.0.1:8091/health</code> (返回 <code>{"pid": ...}</code>)<br>日志：<code>agent客服/data/logs/vue-local.log</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== 板块七 ==================== -->
+    <section class="section-card searchable" id="sec-eng">
+      <div class="section-head">
+        <div>
+          <div class="section-eyebrow">Section 07 · Engineering: Flyway, TraceId, LangSmith &amp; Docker</div>
+          <h2>板块七：工程化升级（自动迁移 / 全链路追踪 / 云端观测 / 五容器编排）</h2>
+        </div>
+        <div class="tag-row">
+          <a class="tech-tag" data-tech="mysql" href="#tech-mysql">Flyway 11.14</a>
+          <a class="tech-tag" data-tech="spring" href="#tech-spring">TraceId MDC</a>
+          <a class="tech-tag" data-tech="agent" href="#tech-agent">LangSmith</a>
+          <a class="tech-tag" data-tech="mcp" href="#tech-mcp">Docker 5-Container</a>
+        </div>
+      </div>
+
+      <div class="flow-block searchable" id="eng-flyway">
+        <div class="flow-head">
+          <h3>7.1 Flyway 自动数据库迁移（替代手工 SQL）</h3>
+          <span class="badge">Spring Boot 4.0.10 · Flyway 11.14.1</span>
+        </div>
+        <ul>
+          <li><strong>依赖与开关</strong>：<code>pom.xml</code> 引入 <code>spring-boot-starter-flyway</code> 与 <code>flyway-mysql</code>；<code>application.properties</code> 关闭旧式 <code>spring.sql.init.mode=never</code>，启用 <code>spring.flyway.enabled=true</code>、<code>baseline-on-migrate=true</code>、<code>baseline-version=1</code>。</li>
+          <li><strong>版本基线与漂移修复</strong>：<code>db/migration/V1__baseline.sql</code> 承载 24 张表基线供空库（含 Docker 首次启动）自动建表；<code>V2__shop_assistant_enabled_default_true.sql</code> 执行 <code>ALTER TABLE shop_assistant_settings ALTER COLUMN enabled SET DEFAULT TRUE</code>，修正存量库默认值为 <code>0</code> 的结构漂移。</li>
+          <li><strong>兼容老库</strong>：已有数据的本地库自动在 <code>flyway_schema_history</code> 标记 V1 基线并增量应用 V2；历史脚本 <code>scripts/migrations/001~004</code> 仅作归档留存。</li>
+        </ul>
+      </div>
+
+      <div class="flow-block searchable" id="eng-trace">
+        <div class="flow-head">
+          <h3>7.2 全链路 TraceId（5 跳日志串联）</h3>
+          <span class="badge">Header: X-Request-Id · 跨服务覆盖 23/23</span>
+        </div>
+        <ul>
+          <li><strong>Java 入口与虚拟线程传递</strong>：<code>TraceIdFilter</code>（<code>@Order(Ordered.HIGHEST_PRECEDENCE)</code>）读取并白名单校验请求头 <code>X-Request-Id</code>（缺失则生成 UUID），写入 SLF4J <code>MDC("traceId")</code> 并回写响应头；<code>AssistantService</code> 启动 <code>assistant-stream</code> 虚拟线程时手动复制与清理 MDC；<code>AssistantAgentClient</code> 向下游同步/流式请求透传该请求头。</li>
+          <li><strong>Python Agent 与 FastMCP 透传</strong>：<code>agent客服/src/core/trace.py</code> 通过 <code>ContextVar("trace_id")</code>、<code>TraceIdMiddleware</code>、<code>TraceIdFilter</code>（正则白名单 <code>[A-Za-z0-9_-]{1,64}</code>）及 <code>trace_headers()</code> 在 <code>mall_mcp_client.py</code> 和 <code>mall_mcp/tools.py</code> 中继续透传至 Java <code>/internal/mall-tools/**</code>，形成 <code>Vue → Java(8818) → Agent(8090) → FastMCP(8091) → Java 回调</code> 完整 5 跳闭环。</li>
+        </ul>
+      </div>
+
+      <div class="flow-block searchable" id="eng-langsmith">
+        <div class="flow-head">
+          <h3>7.3 LangSmith 官方云端追踪与流量隔离</h3>
+          <span class="badge">零本地监控容器 · 图谱轨迹读回 19/19</span>
+        </div>
+        <ul>
+          <li><strong>可选无侵入透传</strong>：<code>xinghe-mall-release/compose.yaml</code> 在 <code>agent_service</code> 透传 <code>LANGSMITH_TRACING</code> / <code>LANGCHAIN_TRACING_V2</code>（默认 <code>false</code>）、<code>LANGSMITH_API_KEY</code>、<code>LANGSMITH_PROJECT</code>（默认 <code>xinghe-mall-support</code>）与 <code>LANGSMITH_ENDPOINT</code>，不填 Key 时静默关闭，不影响开源克隆一键启动。</li>
+          <li><strong>日常与评测打标隔离</strong>：<code>mall_support_agent.py</code> 在图谱调用 <code>config</code> 中自动注入 <code>run_name="mall-support"</code>、<code>tags=["mall-support", mode, shop_id|"platform", f"env:{traffic}"]</code>（按 <code>trace_id</code> 是否以 <code>eval-v3-</code> 开头区分 <code>env:eval_v3</code> 与 <code>env:runtime</code>），并在 <code>metadata</code> 写入 <code>trace_id</code> 与 <code>traffic</code>，打通容器日志与云端执行树。</li>
+        </ul>
+      </div>
+
+      <div class="flow-block searchable" id="eng-docker">
+        <div class="flow-head">
+          <h3>7.4 Docker 五容器全栈编排（<code>xinghe-mall-release</code>）</h3>
+          <span class="badge">compose.yaml · 一键启动与数据持久化</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>容器服务</th><th>构建 / 镜像</th><th>监听与内网通信</th><th>数据卷与健康探针</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>mysql</code></td>
+                <td><code>mysql:8.4.10</code></td>
+                <td>内网 <code>3306</code>；挂载 <code>docker/mysql-init</code> 初始化 <code>xinghe_mall</code> 与 <code>ecommerce_support</code></td>
+                <td><code>mysql_data:/var/lib/mysql</code>；<code>SELECT 1</code> 健康检查</td>
+              </tr>
+              <tr>
+                <td><code>redis</code></td>
+                <td><code>redis:7-alpine</code></td>
+                <td>内网 <code>6379</code>；开启 <code>--appendonly yes --notify-keyspace-events Egx</code></td>
+                <td><code>redis_data:/data</code>；<code>redis-cli ping</code></td>
+              </tr>
+              <tr>
+                <td><code>mall_app</code></td>
+                <td><code>./mall/Dockerfile</code>（Node 22 → Maven/JDK 21 → Temurin 21 JRE）</td>
+                <td><code>127.0.0.1:${MALL_HOST_PORT:-8818}:8818</code>；<code>SERVER_ADDRESS=0.0.0.0</code>；调用 <code>http://agent-service:8080</code></td>
+                <td>Flyway 自动建表；<code>GET /api/shops</code> 返回 HTTP 200 探活</td>
+              </tr>
+              <tr>
+                <td><code>mall_mcp</code></td>
+                <td>复用 <code>xinghe-support</code> 镜像（<code>python -m mall_mcp</code>）</td>
+                <td>内网 <code>0.0.0.0:8091</code>；放行 <code>MALL_MCP_ALLOWED_HOSTS</code>；回调 <code>http://mall-app:8818</code></td>
+                <td><code>GET http://127.0.0.1:8091/health</code></td>
+              </tr>
+              <tr>
+                <td><code>agent_service</code></td>
+                <td><code>./agent/docker/Dockerfile.service</code></td>
+                <td><code>127.0.0.1:${AGENT_HOST_PORT:-8090}:8080</code>；调用 <code>http://mall_mcp:8091/mcp</code>；默认 <code>HF_ENDPOINT=https://hf-mirror.com</code></td>
+                <td><code>embedding_models</code>、<code>rag_chroma</code>、<code>mall_policy_data</code>、<code>agent_runtime</code>；<code>GET /ready</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 板块八 ==================== -->
+    <section class="section-card searchable" id="sec-eval">
+      <div class="section-head">
+        <div>
+          <div class="section-eyebrow">Section 08 · Quality Baseline &amp; Live Faithfulness Evaluation (v3)</div>
+          <h2>板块八：质量基线与上线版 v3 全链路评测</h2>
+        </div>
+        <div class="tag-row">
+          <a class="tech-tag" data-tech="rag" href="#tech-rag">Ragas 0.4.4</a>
+          <a class="tech-tag" data-tech="agent" href="#tech-agent">qwen3.8-max-0902</a>
+          <a class="tech-tag" data-tech="mcp" href="#tech-mcp">24/24 Docker 闭环</a>
+        </div>
+      </div>
+
+      <p style="margin:0 0 12px;color:var(--ink-soft);font-size:13.5px;">
+        以最新上线版忠实度评测报告 <code>agent客服/data/evaluation/v3/report_v3_live_faithfulness_20261129.html</code>（北京时间 <code>2026-11-29 22:40:54</code>）与隔离 Docker 业务验收（<code>2026-11-29 22:27:01</code>）为基石：采用 <strong>72 道检索题</strong>（对齐新版 16 章平台政策，已移除过时的“手机号后四位验证”）、<strong>40 道生成题</strong>（32 可答 + 8 范围外）与 <strong>24 个 Docker 真实业务场景</strong>；跨模型异源裁判为 <code>deepseek-v4.1-flash</code>（Ragas <code>0.4.4</code>，评分上下文为「政策标题＋正文」），检索向量模型为 <code>BAAI/bge-small-zh-v1.5</code>。
+      </p>
+
+      <div class="kpi-strip">
+        <div class="kpi">
+          <div class="kpi-label">上线版平均忠实度</div>
+          <div class="kpi-val">0.880</div>
+          <div class="kpi-note">32/32 有效；同 31 题净提升 +0.207</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">混合检索 Hit@1</div>
+          <div class="kpi-val">87.5%</div>
+          <div class="kpi-note">56/64；Hit@3 98.4% · MRR@3 0.927</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Docker 业务验收</div>
+          <div class="kpi-val">24 / 24</div>
+          <div class="kpi-note">工具 19/19 · 卡片 15/15 · DB 22/22</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">范围外拒答 &amp; SSE P95</div>
+          <div class="kpi-val">7/8 · 6.89s</div>
+          <div class="kpi-note">首字 P50 2.42s · LangSmith 19/19</div>
+        </div>
+      </div>
+
+      <div class="flow-block searchable" id="eval-faith">
+        <div class="flow-head">
+          <h3>8.1 上线版忠实度与生成质量对比</h3>
+          <span class="badge">同一「政策标题＋正文」口径 · 32 道可答题 + 8 道范围外题</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>评测轮次</th><th>平均忠实度 (Faithfulness)</th><th>有效题数</th><th>关键变化说明</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>qwen4-max</code> 基线（修正口径复评）</td>
+                <td><code>0.704</code></td>
+                <td>32 / 32</td>
+                <td>原仅正文口径为 <code>0.624</code>，补齐政策标题后 <code>+0.080</code></td>
+              </tr>
+              <tr>
+                <td><code>qwen3.8-max-0902</code> 换模轮（修正口径复评）</td>
+                <td><code>0.669</code></td>
+                <td>31 / 32</td>
+                <td>原仅正文口径为 <code>0.481</code>（<code>+0.187</code>）；手机尾号题当时未调用检索无分</td>
+              </tr>
+              <tr>
+                <td><strong><code>qwen3.8-max-0902</code> 上线后复跑</strong></td>
+                <td><strong><code>0.880</code></strong></td>
+                <td><strong>32 / 32</strong></td>
+                <td>同 31 题均值由 <code>0.669 → 0.876</code>（<strong><code>+0.207</code></strong>）；手机尾号题本轮得 <code>1.000</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <ul style="margin-top:10px;">
+          <li><strong>本轮其他生成指标</strong>：上下文精确率（Context Precision）<code>0.969</code>（32 题）、回答相关性（Answer Relevancy）<code>0.806</code>（32 题）、调用政策检索 <code>32/32</code>（100%）、通过答复文本规则 <code>32/32</code>（100%）、范围外拒答 <code>7/8</code>（87.5%，由初版 <code>3/8</code> 持续提升）。</li>
+        </ul>
+      </div>
+
+      <div class="flow-block searchable" id="eval-rag">
+        <div class="flow-head">
+          <h3>8.2 新版 16 章政策 RAG 检索三路对比</h3>
+          <span class="badge">72 题（64 相关 + 8 范围外）· Hybrid Top 2 生产入口</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>检索方法</th><th>首条命中 (Hit@1)</th><th>前三条命中 (Hit@3)</th><th>MRR@3</th><th>范围外无命中</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>字面检索（Lexical 2-gram）</td>
+                <td>53/64（82.8%）</td>
+                <td>58/64（90.6%）</td>
+                <td>0.862</td>
+                <td>7/8（87.5%）</td>
+              </tr>
+              <tr>
+                <td>向量检索（Dense BGE）</td>
+                <td>53/64（82.8%）</td>
+                <td>61/64（95.3%）</td>
+                <td>0.885</td>
+                <td>7/8（87.5%）</td>
+              </tr>
+              <tr>
+                <td><strong>混合检索（Hybrid RRF）</strong></td>
+                <td><strong>56/64（87.5%）</strong></td>
+                <td><strong>63/64（98.4%）</strong></td>
+                <td><strong>0.927</strong></td>
+                <td><strong>7/8（87.5%）</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="margin:8px 0 0;color:var(--ink-soft);font-size:13px;">
+          注：平台政策原文 <code>data/policies/customer_service_policy.md</code> 已同步升级为当前星河电商真实规则（登录态令牌校验不再要求手机尾号后四位、未发货取消确认卡片、仅退款/退货退款/常规售后 7 类原因、店铺默认开启与跨店隔离）。
+        </p>
+      </div>
+
+      <div class="flow-block searchable" id="eval-e2e">
+        <div class="flow-head">
+          <h3>8.3 隔离 Docker 业务验收与 SSE 延迟基线</h3>
+          <span class="badge">2026-11-29 22:27:01 · 独立 Sandbox 容器与数据卷</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>检查项目</th><th>验收结果</th><th>覆盖范围</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Docker 业务场景闭环</td>
+                <td><strong>24 / 24（100%）</strong></td>
+                <td>查单与消歧、访客匿名拦截、取消批准回补库存/驳回保留、放弃草稿不落库、仅退款/退货退款/换货、服务端单价×数量算价、重复确认幂等、防重拦截、跨店隔离、新店默认开启、转人工上下文</td>
+              </tr>
+              <tr>
+                <td>工具调用 / 确认卡片 / DB 断言</td>
+                <td><strong>19/19 · 15/15 · 22/22</strong></td>
+                <td>预期 MCP 与本地工具触发、确认前零写库、确认后直接校验隔离 MySQL 订单/库存/售后表</td>
+              </tr>
+              <tr>
+                <td>全链路 TraceId 与 LangSmith</td>
+                <td><strong>跨服务 23/23 · 图谱 19/19</strong></td>
+                <td>按业务 <code>X-Request-Id</code> 匹配 Java/Agent/FastMCP 三端日志并从 LangSmith 读回全部 19 条预期图谱轨迹</td>
+              </tr>
+              <tr>
+                <td>SSE 端到端延迟（25 轮样本）</td>
+                <td><strong>首字 P50/P95：2.42 / 6.89s</strong></td>
+                <td>整轮完成耗时 P50 / P95 为 <code>3.61 / 6.90 秒</code>（含大模型、工具调用与容器网络耗时）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="flow-block searchable" id="eval-review">
+        <div class="flow-head">
+          <h3>8.4 忠实度排障复盘、诚实边界与复现依据</h3>
+          <span class="badge">证据核验：忠实度问题复盘.md</span>
+        </div>
+        <ul>
+          <li><strong>两阶段排障路径</strong>：① 先修正裁判口径——原脚本仅传政策正文给 Ragas，漏传模型实际看到的政策标题，补回「标题＋正文」后原答复均值由 <code>0.481 → 0.669</code>；② 再定向修复 5 类系统根因（手机尾号问法强制走 <code>search_policy</code>、人工入口直取《客服升级与工单》、补齐支付异常核对步骤、区分投诉办结与退款到账、维修证据不足时不越界承诺），上线复跑后全量忠实度升至 <strong><code>0.880</code></strong>。</li>
+          <li><strong>剩余低分观察点（不掩盖边界）</strong>：未发货能否申请七天无理由退货（<code>0.500</code>，结论符合政策，末尾主动提出准备取消申请被严格扣分）、人工客服转接步骤（<code>0.500 / 0.667</code>）、已退款补发把“不可重复退款”扩大为“不可重复售后”（<code>0.667</code>）、远程维修承诺（<code>0.667</code>），以及 1 道范围外翻译请求未通过拒答检查。</li>
+          <li><strong>可复现校验和</strong>：平台政策 SHA-256 <code>d683f65fc6fb7a1560a66e48f853f40ba5f2ca92182b6615443bd04f2a79bff4</code>；v3 题库 SHA-256 <code>1b4898ba053b46eaef273f2e7ee54507814f295e721bedb9108a2ff37cbec345</code>。</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  const searchInput = document.getElementById('global-search');
+  const clearBtn = document.getElementById('search-clear');
+  const searchCount = document.getElementById('search-count');
+  const emptyBox = document.getElementById('empty-search');
+  const toggleAllBtn = document.getElementById('toggle-all-details');
+  const tocToggle = document.getElementById('toc-toggle');
+  const toc = document.getElementById('toc');
+  const tocLinks = Array.from(document.querySelectorAll('.toc a'));
+  const searchableBlocks = Array.from(document.querySelectorAll('.searchable'));
+  const allDetails = Array.from(document.querySelectorAll('details.source-map'));
+
+  // 1. Anchor highlight flash for tech-tags, back-links, and TOC links
+  function flashTarget(hash) {
+    if (!hash || !hash.startsWith('#')) return;
+    const target = document.getElementById(hash.slice(1));
+    if (!target) return;
+    target.classList.remove('anchor-flash');
+    void target.offsetWidth;
+    target.classList.add('anchor-flash');
+    setTimeout(() => target.classList.remove('anchor-flash'), 1800);
+  }
+
+  document.addEventListener('click', (event) => {
+    const link = event.target.closest('a[href^="#"]');
+    if (!link) return;
+    const hash = link.getAttribute('href');
+    if (hash && hash.length > 1) {
+      // Ensure target is visible if currently filtered by search
+      const target = document.getElementById(hash.slice(1));
+      if (target && target.classList.contains('search-dim')) {
+        resetSearch();
+      }
+      setTimeout(() => flashTarget(hash), 120);
+      if (window.innerWidth <= 1040) toc.classList.remove('open');
+    }
+  });
+
+  // 2. Mobile TOC toggle
+  if (tocToggle) {
+    tocToggle.addEventListener('click', () => toc.classList.toggle('open'));
+  }
+
+  // 3. Expand / collapse all source maps
+  let allExpanded = false;
+  toggleAllBtn.addEventListener('click', () => {
+    allExpanded = !allExpanded;
+    allDetails.forEach((d) => { d.open = allExpanded; });
+    toggleAllBtn.textContent = allExpanded ? '收起全部源码' : '展开全部源码';
+  });
+
+  // 4. Scrollspy for Sticky TOC
+  const observedSections = tocLinks
+    .map((a) => document.getElementById(a.getAttribute('href').slice(1)))
+    .filter(Boolean);
+
+  if ('IntersectionObserver' in window && observedSections.length) {
+    const observer = new IntersectionObserver((entries) => {
+      const visible = entries
+        .filter((e) => e.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+      if (!visible.length) return;
+      const activeId = visible[0].target.id;
+      tocLinks.forEach((a) => {
+        a.classList.toggle('active', a.getAttribute('href') === '#' + activeId);
+      });
+    }, { rootMargin: '-110px 0px -65% 0px', threshold: 0.01 });
+    observedSections.forEach((el) => observer.observe(el));
+  }
+
+  // 5. Global live search / filter
+  function resetSearch() {
+    searchInput.value = '';
+    applySearch('');
+  }
+
+  function applySearch(raw) {
+    const query = raw.trim().toLowerCase();
+    clearBtn.classList.toggle('visible', query.length > 0);
+    if (!query) {
+      searchableBlocks.forEach((el) => el.classList.remove('search-dim', 'search-hit'));
+      document.querySelectorAll('tbody tr').forEach((tr) => tr.classList.remove('search-dim'));
+      searchCount.textContent = '';
+      emptyBox.classList.remove('visible');
+      return;
+    }
+
+    let matchedBlocks = 0;
+    searchableBlocks.forEach((el) => {
+      const text = el.textContent.toLowerCase();
+      const hit = text.includes(query);
+      el.classList.toggle('search-dim', !hit);
+      el.classList.toggle('search-hit', hit);
+      if (hit) matchedBlocks++;
+
+      // Inside matched table sections, also narrow down individual rows when query matches rows
+      const rows = Array.from(el.querySelectorAll('tbody tr'));
+      if (hit && rows.length) {
+        const rowHits = rows.filter((tr) => tr.textContent.toLowerCase().includes(query));
+        if (rowHits.length > 0 && rowHits.length < rows.length) {
+          rows.forEach((tr) => tr.classList.toggle('search-dim', !tr.textContent.toLowerCase().includes(query)));
+        } else {
+          rows.forEach((tr) => tr.classList.remove('search-dim'));
+        }
+      }
+    });
+
+    searchCount.textContent = matchedBlocks + ' 处命中';
+    emptyBox.classList.toggle('visible', matchedBlocks === 0);
+  }
+
+  searchInput.addEventListener('input', (e) => applySearch(e.target.value));
+  searchInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      resetSearch();
+      searchInput.blur();
+    } else if (e.key === 'Enter') {
+      const first = document.querySelector('.searchable.search-hit');
+      if (first) {
+        first.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        flashTarget('#' + first.id);
+      }
+    }
+  });
+  clearBtn.addEventListener('click', () => {
+    resetSearch();
+    searchInput.focus();
+  });
+})();
+</script>
+</body>
+</html>
