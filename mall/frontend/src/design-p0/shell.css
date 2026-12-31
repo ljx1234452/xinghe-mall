@@ -151,6 +151,10 @@ h1, h2, h3, p { margin: 0; }
 .login-panel h1, .state-panel h1 { font-size: clamp(24px, 4vw, 30px); }
 .login-panel p, .state-panel p { margin: 6px 0 17px; color: var(--muted); }
 .login-panel .auth-message { color: var(--danger); }
+.login-panel .auth-success { color: var(--success); }
+.auth-mode-tabs { display: inline-flex; gap: 4px; margin: 4px 0 14px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.auth-mode-tabs button { min-height: 34px; padding: 5px 14px; border: 0; border-radius: 6px; color: var(--muted); background: transparent; font-size: 14px; font-weight: 600; }
+.auth-mode-tabs button[aria-selected="true"] { color: var(--blue-deep); background: var(--surface); box-shadow: 0 1px 3px #14274114; }
 .live-login-form { display: grid; gap: 13px; margin-top: 14px; }
 .live-login-form label { display: grid; gap: 4px; color: var(--ink); font-size: 14px; font-weight: 650; }
 .live-login-form input { min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid #ccd9eb; border-radius: 6px; color: var(--ink); background: #fff; font-size: 16px; }

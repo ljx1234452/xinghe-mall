@@ -17,7 +17,8 @@ const live = import.meta.env.MODE !== 'prototype'
 const demoAdmin = (import.meta.env.MODE === 'prototype' ? { username: 'platform-demo', password: 'demo-platform' } : undefined)!
 const demoSessionKey = 'xinghe-platform-preview-signed-in'
 const emptyQuery: api.DirectoryQuery = { q: '', status: 'all' }
-const queries = reactive({ shops: { ...emptyQuery }, accounts: { ...emptyQuery }, customers: { ...emptyQuery } })
+const emptyShopQuery: api.DirectoryQuery = { q: '', status: 'all', approvalStatus: 'all' }
+const queries = reactive({ shops: { ...emptyShopQuery }, accounts: { ...emptyQuery }, customers: { ...emptyQuery } })
 const loginForm = reactive({ username: '', password: '' })
 const loginError = shallowRef('')
 const demoSignedIn = shallowRef(false)
@@ -70,7 +71,8 @@ function currentRoute() {
 async function loadDirectory(mode: 'shops' | 'accounts', signal: AbortSignal) {
   const query = queries[mode]
   const narrowed = query.q !== '' || query.status !== 'all'
-  const allShops = api.loadShops(emptyQuery, signal)
+    || (mode === 'shops' && (query.approvalStatus ?? 'all') !== 'all')
+  const allShops = api.loadShops(emptyShopQuery, signal)
   const allAccounts = api.loadAccounts(emptyQuery, signal)
   const [shops, accounts, matchingShops, matchingAccounts] = await Promise.all([
     allShops,
@@ -170,7 +172,7 @@ function resetSession(message = '') {
   detail.value = undefined
   action.value = undefined
   nextFailure.value = undefined
-  queries.shops = { ...emptyQuery }
+  queries.shops = { ...emptyShopQuery }
   queries.accounts = { ...emptyQuery }
   queries.customers = { ...emptyQuery }
   loginForm.username = ''
@@ -251,6 +253,14 @@ async function signOut() {
 
 function shopStatus(shop: Shop) {
   action.value = { kind: 'shop-status', shop }
+}
+
+function approveShop(shop: Shop) {
+  action.value = { kind: 'approve', shop }
+}
+
+function rejectShop(shop: Shop) {
+  action.value = { kind: 'reject', shop }
 }
 
 function showShop(shop: Shop) {
@@ -386,6 +396,7 @@ onUnmounted(() => {
           :shops="records.shops" :accounts="records.accounts" :matching-records="matchingRecords" :loading="reading" :error="readError"
           :customer-page="customerPage" :customer-page-index="customerPageIndex" @change-customer-page="changeCustomerPage"
           @search="searchDirectory" @retry="loadCurrent" @open-shop="action = { kind: 'open' }" @shop-detail="showShop" @shop-status="shopStatus"
+          @approve-shop="approveShop" @reject-shop="rejectShop"
           @account-status="accountStatus" @reset-password="action = { kind: 'reset', account: $event }" />
         <section v-else-if="reading" class="panel table-state" role="status"><p>正在读取店铺…</p></section>
         <section v-else-if="readError" class="panel table-state" role="alert">
@@ -395,7 +406,8 @@ onUnmounted(() => {
           <h1>找不到该店铺</h1><p>请从店铺列表重新选择。</p><a class="button secondary" href="#shops">返回店铺列表</a>
         </section>
         <PlatformShop v-else-if="route.kind === 'shop'" :shop="detail.shop" :accounts="detail.accounts" :live="live"
-          @rename="action = { kind: 'rename', shop: detail.shop }" @status="shopStatus(detail.shop)" />
+          @rename="action = { kind: 'rename', shop: detail.shop }" @status="shopStatus(detail.shop)"
+          @approve="approveShop(detail.shop)" @reject="rejectShop(detail.shop)" />
         <PlatformHandoff v-else :kind="route.kind" :shop="detail.shop" :account="detail.accounts[0]" />
       </main>
     </div>

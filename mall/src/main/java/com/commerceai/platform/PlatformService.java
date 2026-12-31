@@ -31,6 +31,9 @@ public class PlatformService {
     private static final String ALL = "all";
     private static final String ENABLED = "enabled";
     private static final String DISABLED = "disabled";
+    static final String PENDING = "pending";
+    static final String APPROVED = "approved";
+    static final String REJECTED = "rejected";
     private static final int CUSTOMER_PAGE_SIZE = 25;
     private static final Pattern SHOP_ID = Pattern.compile("[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?");
     private static final Pattern USERNAME = Pattern.compile("[a-z0-9][a-z0-9._-]{2,39}");
@@ -58,7 +61,11 @@ public class PlatformService {
     }
 
     public List<Shop> shops(String query, String status) {
-        return repository.shops(validateQuery(query), validateStatus(status, true));
+        return shops(query, status, ALL);
+    }
+
+    public List<Shop> shops(String query, String status, String approvalStatus) {
+        return repository.shops(validateQuery(query), validateStatus(status, true), validateApprovalStatus(approvalStatus));
     }
 
     @Transactional(readOnly = true)
@@ -72,11 +79,8 @@ public class PlatformService {
      */
     @Transactional
     public OpenedShop openShop(String id, String name, String username, String operator) {
-        String shopId = trim(id).toLowerCase(Locale.ROOT);
-        if (!SHOP_ID.matcher(shopId).matches()) {
-            throw PlatformError.field("id", "店铺编号需为 1–32 位字母、数字或连字符，首尾须为字母或数字。");
-        }
-        String shopName = validateName(name);
+        String shopId = validateShopId(id, "id");
+        String shopName = validateName(name, "name");
         String merchant = canonicalUsername(username);
         if (merchant == null) {
             throw PlatformError.field("username", "商家账号需为 3–40 位字母、数字、句点、下划线或连字符，并以字母或数字开头。");
@@ -101,7 +105,7 @@ public class PlatformService {
 
     @Transactional
     public Shop renameShop(String id, String name) {
-        String shopName = validateName(name);
+        String shopName = validateName(name, "name");
         requireShop(id, true);
         repository.renameShop(id, shopName);
         events.publishEvent(new PublicCatalogChanged(id));
@@ -109,7 +113,44 @@ public class PlatformService {
     }
 
     /**
-     * 启用或停用店铺：停店必须填写原因，加行锁防并发冲突，更新后写入审计日志并发布 {@link PublicCatalogChanged} 刷新公开目录缓存。
+     * 审核通过待审核店铺：启用店铺（不递增 {@code access_version}），写入 {@code shop_approved} 审计并刷新公开目录缓存。
+     */
+    @Transactional
+    public Shop approveShop(String id, String operator) {
+        Shop current = requireShop(id, true);
+        if (!PENDING.equals(current.approvalStatus())) {
+            throw PlatformError.conflict(null, "仅待审核的店铺可执行审核通过操作。");
+        }
+        if (repository.approveShop(id, operator) != 1) {
+            throw PlatformError.conflict(null, "店铺审核状态已变更，请刷新后重试。");
+        }
+        repository.recordOperation("shop_approved", id, operator, null);
+        events.publishEvent(new PublicCatalogChanged(id));
+        return requireShop(id, false);
+    }
+
+    /**
+     * 驳回待审核店铺：必须填写 1–200 字符驳回原因，写入 {@code shop_rejected} 审计，不递增 {@code access_version}。
+     */
+    @Transactional
+    public Shop rejectShop(String id, String reason, String operator) {
+        String explanation = trim(reason);
+        if (explanation.isEmpty()) throw PlatformError.field("reason", "请填写驳回原因。");
+        if (length(explanation) > 200) throw PlatformError.field("reason", "驳回原因最多 200 个字符。");
+        Shop current = requireShop(id, true);
+        if (!PENDING.equals(current.approvalStatus())) {
+            throw PlatformError.conflict(null, "仅待审核的店铺可执行驳回操作。");
+        }
+        if (repository.rejectShop(id, operator, explanation) != 1) {
+            throw PlatformError.conflict(null, "店铺审核状态已变更，请刷新后重试。");
+        }
+        repository.recordOperation("shop_rejected", id, operator, explanation);
+        return requireShop(id, false);
+    }
+
+    /**
+     * 启用或停用店铺：仅允许操作已审核通过（{@code approved}）的店铺；停店必须填写原因，加行锁防并发冲突，
+     * 更新后写入审计日志并发布 {@link PublicCatalogChanged} 刷新公开目录缓存。
      */
     @Transactional
     public Shop changeShopStatus(String id, String requestedStatus, String reason, String operator) {
@@ -121,7 +162,10 @@ public class PlatformService {
         if (explanation.isEmpty()) explanation = "恢复店铺营业";
 
         Shop current = requireShop(id, true);
-        if (current.status().equals(status)) return current;
+        if (!APPROVED.equals(current.approvalStatus())) {
+            throw PlatformError.conflict(null, "仅已通过审核的店铺可执行启用或停用操作。");
+        }
+        if (current.status().equals(status)) return requireShop(id, false);
         repository.changeShopStatus(id, enabled, operator, explanation);
         repository.recordOperation(enabled ? "shop_restored" : "shop_disabled", id, operator, explanation);
         events.publishEvent(new PublicCatalogChanged(id));
@@ -205,11 +249,24 @@ public class PlatformService {
         return USERNAME.matcher(username).matches() ? username : null;
     }
 
-    private static String validateName(String value) {
+    static String validateShopId(String value, String field) {
+        String shopId = trim(value).toLowerCase(Locale.ROOT);
+        if (!SHOP_ID.matcher(shopId).matches()) {
+            throw PlatformError.field(field, "店铺编号需为 1–32 位字母、数字或连字符，首尾须为字母或数字。");
+        }
+        return shopId;
+    }
+
+    static String validateName(String value, String field) {
         String name = trim(value);
-        if (name.isEmpty()) throw PlatformError.field("name", "请输入店铺名称。");
-        if (length(name) > 50) throw PlatformError.field("name", "店铺名称最多 50 个字符。");
+        if (name.isEmpty()) throw PlatformError.field(field, "请输入店铺名称。");
+        if (length(name) > 50) throw PlatformError.field(field, "店铺名称最多 50 个字符。");
         return name;
+    }
+
+    private static String validateApprovalStatus(String value) {
+        if (ALL.equals(value) || PENDING.equals(value) || APPROVED.equals(value) || REJECTED.equals(value)) return value;
+        throw PlatformError.field("approvalStatus", "请选择有效的审核状态。");
     }
 
     private static String validateStatus(String value, boolean allowAll) {
@@ -239,7 +296,12 @@ public class PlatformService {
 
     public record PublicShop(String id, String name) {}
 
-    public record Shop(String id, String name, String status, Instant createdAt,
+    public record Shop(String id, String name, String status, String approvalStatus,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) String reviewReason,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) String reviewedBy,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) Instant reviewedAt,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) String merchantUsername,
+                       Instant createdAt,
                        @JsonInclude(JsonInclude.Include.NON_NULL) StatusChange lastChange) {}
 
     public record StatusChange(String status, Instant at, String operator, String reason) {}

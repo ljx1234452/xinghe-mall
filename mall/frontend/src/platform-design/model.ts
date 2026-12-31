@@ -5,6 +5,8 @@
  */
 export type Status = 'enabled' | 'disabled'
 export type StatusFilter = 'all' | Status
+export type ApprovalStatus = 'pending' | 'approved' | 'rejected'
+export type ApprovalFilter = 'all' | ApprovalStatus
 
 /** 店铺最近一次启停变更快照，用于在店铺详情页展示审计轨迹 */
 export interface StatusChange {
@@ -18,13 +20,18 @@ export interface Shop {
   id: string
   name: string
   status: Status
+  approvalStatus: ApprovalStatus
+  reviewReason?: string | null
+  reviewedBy?: string | null
+  reviewedAt?: string | null
+  merchantUsername?: string | null
   createdAt: string
   lastChange?: StatusChange
 }
 
 export interface MerchantAccount {
   username: string
-  shopId: string
+  shopId: string | null
   status: Status
   mustChangePassword: boolean
 }
@@ -49,7 +56,7 @@ export interface DemoData {
 }
 
 type AuditEntry = {
-  action: 'shop_opened' | 'shop_status_changed' | 'account_status_changed' | 'password_reset'
+  action: 'shop_opened' | 'shop_approved' | 'shop_rejected' | 'shop_status_changed' | 'account_status_changed' | 'password_reset'
   target: string
   operator: string
   at: string
@@ -80,12 +87,15 @@ const dateTimeFormat = new Intl.DateTimeFormat('sv-SE', {
 function initialData(): StoredData {
   return {
     shops: [
-      { id: 'a', name: '青屿文具', status: 'enabled', createdAt: '2026-11-18T02:30:00.000Z' },
-      { id: 'b', name: '山岚杂货', status: 'enabled', createdAt: '2026-11-20T06:15:00.000Z' },
+      { id: 'a', name: '青屿文具', status: 'enabled', approvalStatus: 'approved', merchantUsername: 'merchant-a', createdAt: '2026-11-18T02:30:00.000Z' },
+      { id: 'b', name: '山岚杂货', status: 'enabled', approvalStatus: 'approved', merchantUsername: 'merchant-b', createdAt: '2026-11-20T06:15:00.000Z' },
+      { id: 'demo-pending', name: '星屿手作', status: 'disabled', approvalStatus: 'pending', merchantUsername: 'merchant-pending', createdAt: '2026-12-28T03:00:00.000Z' },
     ],
     accounts: [
       { username: 'merchant-a', shopId: 'a', status: 'enabled', mustChangePassword: false },
       { username: 'merchant-b', shopId: 'b', status: 'enabled', mustChangePassword: false },
+      { username: 'merchant-pending', shopId: 'demo-pending', status: 'enabled', mustChangePassword: false },
+      { username: 'merchant-new', shopId: null, status: 'enabled', mustChangePassword: false },
     ],
     auditLog: [],
   }
@@ -96,7 +106,11 @@ function readStoredData(): StoredData {
     const saved = localStorage.getItem(storageKey)
     if (!saved) return initialData()
     const data = JSON.parse(saved) as StoredData
-    if (Array.isArray(data.shops) && Array.isArray(data.accounts) && Array.isArray(data.auditLog)) return data
+    if (Array.isArray(data.shops) && Array.isArray(data.accounts) && Array.isArray(data.auditLog)) {
+      // 兼容旧版 localStorage 缓存：缺省 approvalStatus 回填为 'approved'
+      data.shops = data.shops.map(shop => ({ ...shop, approvalStatus: shop.approvalStatus ?? 'approved' }))
+      return data
+    }
   } catch {
     throw new DesignError('读取演示数据失败，请重试。')
   }
@@ -164,7 +178,7 @@ export function openShop(input: OpenShopInput, operator: string): {
 
   const temporaryPassword = generateTemporaryPassword()
   const at = new Date().toISOString()
-  const shop: Shop = { id, name, status: 'enabled', createdAt: at }
+  const shop: Shop = { id, name, status: 'enabled', approvalStatus: 'approved', merchantUsername: username, createdAt: at }
   const account: MerchantAccount = { username, shopId: id, status: 'enabled', mustChangePassword: true }
   data.shops.push(shop)
   data.accounts.push(account)
@@ -179,10 +193,13 @@ export function renameShop(id: string, name: string): void {
   saveData(data)
 }
 
-/** 变更店铺营业状态：停用时强制要求填写原因，更新店铺 `lastChange` 快照并追加审计流水 */
+/** 变更店铺营业状态：仅允许操作已审核通过店铺；停用时强制要求填写原因，更新 `lastChange` 并追加审计流水 */
 export function changeShopStatus(id: string, status: Status, reason: string, operator: string): void {
   const data = readStoredData()
   const shop = findShop(data, id)
+  if (shop.approvalStatus !== 'approved') {
+    throw new DesignError('仅已通过审核的店铺可执行启用或停用操作。')
+  }
   const trimmedReason = reason.trim()
   if (status === 'disabled' && !trimmedReason) throw new DesignError('请填写停用原因。')
   if (trimmedReason.length > 200) throw new DesignError('状态变更原因最多 200 个字符。')
@@ -193,6 +210,43 @@ export function changeShopStatus(id: string, status: Status, reason: string, ope
   shop.status = status
   shop.lastChange = { status, at, operator, reason: recordedReason }
   data.auditLog.push({ action: 'shop_status_changed', target: id, operator, at, status, reason: recordedReason, result: 'success' })
+  saveData(data)
+}
+
+/** 审核通过待审核店铺（原型模式）：同步启用店铺并写入 `shop_approved` 审计流水 */
+export function approveShop(id: string, operator: string): void {
+  const data = readStoredData()
+  const shop = findShop(data, id)
+  if (shop.approvalStatus !== 'pending') {
+    throw new DesignError('仅待审核的店铺可执行审核通过操作。')
+  }
+  const at = new Date().toISOString()
+  shop.approvalStatus = 'approved'
+  shop.status = 'enabled'
+  shop.reviewReason = null
+  shop.reviewedBy = operator
+  shop.reviewedAt = at
+  data.auditLog.push({ action: 'shop_approved', target: id, operator, at, result: 'success' })
+  saveData(data)
+}
+
+/** 驳回待审核店铺（原型模式）：必须填写驳回原因并写入 `shop_rejected` 审计流水 */
+export function rejectShop(id: string, reason: string, operator: string): void {
+  const data = readStoredData()
+  const shop = findShop(data, id)
+  const trimmedReason = reason.trim()
+  if (!trimmedReason) throw new DesignError('请填写驳回原因。')
+  if (trimmedReason.length > 200) throw new DesignError('驳回原因最多 200 个字符。')
+  if (shop.approvalStatus !== 'pending') {
+    throw new DesignError('仅待审核的店铺可执行驳回操作。')
+  }
+  const at = new Date().toISOString()
+  shop.approvalStatus = 'rejected'
+  shop.status = 'disabled'
+  shop.reviewReason = trimmedReason
+  shop.reviewedBy = operator
+  shop.reviewedAt = at
+  data.auditLog.push({ action: 'shop_rejected', target: id, operator, at, reason: trimmedReason, result: 'success' })
   saveData(data)
 }
 

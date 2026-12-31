@@ -4,14 +4,30 @@
  * - C 端店铺：提供公开店铺列表、店内上架目录与商品详情实时读取；
  * - 智能客服配置：封装店铺政策草稿保存、知识库索引重试、试聊预览、版本发布与线上开关接口。
  */
-import { getMerchantSession, getPublicShops, type MerchantSession, type Product as ApiProduct, type PublicShopSummary } from '../product-api'
+import {
+  getMerchantSession, getPublicShops, isReadyMerchantSession, MerchantRegistrationError, registerMerchant,
+  type MerchantSession, type Product as ApiProduct, type PublicShopSummary, type ReadyMerchantSession,
+  type ShopApprovalStatus,
+} from '../product-api'
 import { MerchantSignInError, signIn, signOut } from '../merchant-session'
 import { queryParams } from './routes'
 import type { ListQuery, Product, ProductInput, ProductPage, ProductVariant, PublicationItem, PublicationResult } from './model'
 
 const productsUrl = '/api/merchant/products'
+const onboardingUrl = '/api/merchant/onboarding'
 type FieldName = 'name' | 'price' | 'stock' | 'imageUrl' | 'description' | 'variants' | `variants[${number}].${string}`
+  | 'shopId' | 'shopName' | 'username' | 'password'
 export type FieldErrors = Partial<Record<FieldName, string>>
+
+export interface MerchantOnboardingState {
+  username: string
+  approvalStatus: ShopApprovalStatus
+  shopId: string | null
+  shopName: string | null
+  shopReady: boolean
+  reviewReason: string | null
+  reviewedAt: string | null
+}
 type VersionedProduct = ApiProduct & {
   version?: string; coverUrl?: string; variants?: ProductVariant[]; maxPriceCents?: number
   variantCount?: number; outOfStockVariantCount?: number
@@ -57,20 +73,34 @@ function normalize(product: VersionedProduct): Product {
   }
 }
 
-/** 构造商家写请求：附带 CSRF 令牌、期望租户头及可选的商品乐观锁版本号 `X-Product-Version` */
+/** 构造商家写请求：附带 CSRF 令牌，仅在 tenantId 非空时附带 X-Expected-Tenant，可选附带商品乐观锁版本号 */
 function write(session: MerchantSession, method: 'PUT' | 'POST', body: object, revision?: Product['revision']): RequestInit {
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json', [session.csrfHeader]: session.csrfToken, 'X-Expected-Tenant': session.tenantId,
+    'Content-Type': 'application/json',
+    [session.csrfHeader]: session.csrfToken,
   }
+  if (session.tenantId) headers['X-Expected-Tenant'] = session.tenantId
   if (revision !== undefined) headers['X-Product-Version'] = String(revision)
   return { method, headers, body: JSON.stringify(body) }
 }
 
-export { getMerchantSession, MerchantSignInError, signIn, signOut }
-export type { MerchantSession, PublicShopSummary }
+export { getMerchantSession, isReadyMerchantSession, MerchantRegistrationError, MerchantSignInError, registerMerchant, signIn, signOut }
+export type { MerchantSession, PublicShopSummary, ReadyMerchantSession, ShopApprovalStatus }
 
-function merchantRead(shop: string): RequestInit {
-  return { headers: { 'X-Expected-Tenant': shop } }
+function merchantRead(shop: string | null | undefined): RequestInit {
+  return shop ? { cache: 'no-store', headers: { 'X-Expected-Tenant': shop } } : { cache: 'no-store' }
+}
+
+export function loadOnboarding(session: MerchantSession) {
+  return json<MerchantOnboardingState>(onboardingUrl, merchantRead(session.tenantId))
+}
+
+export function applyShop(session: MerchantSession, shopId: string, shopName: string) {
+  return json<MerchantOnboardingState>(`${onboardingUrl}/shop`, write(session, 'POST', { shopId, shopName }))
+}
+
+export function resubmitShop(session: MerchantSession, shopName: string) {
+  return json<MerchantOnboardingState>(`${onboardingUrl}/shop`, write(session, 'PUT', { shopName }))
 }
 
 export async function loadPage(shop: string, query: ListQuery): Promise<ProductPage> {
@@ -109,7 +139,7 @@ function decimalPrice(cents: number) {
 }
 
 /** 创建或更新商品（含子款式列表），编辑既有商品时通过 `X-Product-Version` 校验并发冲突 */
-export async function saveProduct(session: MerchantSession, { priceCents, variants, ...input }: ProductInput, product?: Product) {
+export async function saveProduct(session: ReadyMerchantSession, { priceCents, variants, ...input }: ProductInput, product?: Product) {
   const body = {
     ...input, price: decimalPrice(priceCents),
     variants: variants?.map(({ priceCents: cents, ...variant }) => ({ ...variant, price: decimalPrice(cents) })),
@@ -118,7 +148,7 @@ export async function saveProduct(session: MerchantSession, { priceCents, varian
   return normalize(await json<VersionedProduct>(path, write(session, product ? 'PUT' : 'POST', body, product?.revision)))
 }
 
-export async function publishProduct(session: MerchantSession, product: Product) {
+export async function publishProduct(session: ReadyMerchantSession, product: Product) {
   await request(`${productUrl(product.id)}/publication`, write(session, 'PUT', { published: !product.published }, product.revision))
 }
 
@@ -129,7 +159,7 @@ export async function loadOutOfStock(shop: string): Promise<PublicationItem[]> {
 }
 
 /** 批量提交上下架变更，每条商品独立附带版本号由服务端逐条判定 saved / skipped / conflict */
-export async function publishBatch(session: MerchantSession, targets: PublicationItem[], published: boolean, onlyOutOfStock: boolean) {
+export async function publishBatch(session: ReadyMerchantSession, targets: PublicationItem[], published: boolean, onlyOutOfStock: boolean) {
   const items = targets.map(({ id, revision }) => ({ id, version: String(revision) }))
   return (await json<{ items: PublicationResult[] }>(`${productsUrl}/publication/batch`, write(session, 'POST', {
     published, onlyOutOfStock, items,
@@ -162,13 +192,13 @@ export interface AssistantPreview {
 const assistantUrl = '/api/merchant/assistant'
 const draftUrl = (id: string) => assistantUrl + '/draft/' + encodeURIComponent(id)
 export const loadAssistant = (shop: string) => json<AssistantSettings>(assistantUrl, merchantRead(shop))
-export const saveAssistant = (session: MerchantSession, expectedDraftId: string | null, content: AssistantPolicy) =>
+export const saveAssistant = (session: ReadyMerchantSession, expectedDraftId: string | null, content: AssistantPolicy) =>
   json<AssistantSettings>(assistantUrl + '/draft', write(session, 'PUT', { expectedDraftId, content }))
-export const buildAssistant = (session: MerchantSession, id: string) =>
+export const buildAssistant = (session: ReadyMerchantSession, id: string) =>
   json<AssistantSettings>(draftUrl(id) + '/retry', write(session, 'POST', {}))
-export const previewAssistant = (session: MerchantSession, id: string, message: string) =>
+export const previewAssistant = (session: ReadyMerchantSession, id: string, message: string) =>
   json<AssistantPreview>(draftUrl(id) + '/preview', write(session, 'POST', { message }))
-export const publishAssistant = (session: MerchantSession, id: string) =>
+export const publishAssistant = (session: ReadyMerchantSession, id: string) =>
   json<AssistantSettings>(draftUrl(id) + '/publish', write(session, 'POST', {}))
-export const enableAssistant = (session: MerchantSession, enabled: boolean) =>
+export const enableAssistant = (session: ReadyMerchantSession, enabled: boolean) =>
   json<AssistantSettings>(assistantUrl + '/enabled', write(session, 'PUT', { enabled }))

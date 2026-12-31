@@ -4,7 +4,7 @@ import DemoMerchantLogin from './DemoMerchantLogin.vue'
 import DemoProductForm from './DemoProductForm.vue'
 import DemoProductList from './DemoProductList.vue'
 import DemoShop from './DemoShop.vue'
-import type { MerchantSession } from '../product-api'
+import { isReadyMerchantSession, type MerchantSession } from '../product-api'
 import {
   createProduct, loadProducts, setProductPublished, updateProduct,
   type DemoProduct, type DemoProductInput,
@@ -61,7 +61,8 @@ let readVersion = 0
 let currentHash = location.hash
 
 const isShop = computed(() => route.value.kind === 'shop' || route.value.kind === 'detail')
-const merchantName = computed(() => merchant.value?.shopName ?? '青屿文具')
+const readyMerchant = computed(() => isReadyMerchantSession(merchant.value) ? merchant.value : null)
+const merchantName = computed(() => merchant.value?.shopName || merchant.value?.username || '青屿文具')
 const selectedShopId = computed(() => {
   const current = route.value
   const routeShopId = 'shopId' in current ? current.shopId : undefined
@@ -127,9 +128,12 @@ async function refreshLiveRoute() {
       if (version !== readVersion) return
       storefrontName.value = catalog.shopName
       storefrontProducts.value = catalog.products
-    } else if (merchant.value) {
+    } else if (merchant.value?.shopReady) {
       const list = await loadLiveProducts()
       if (version === readVersion) products.value = list
+    } else if (merchant.value) {
+      products.value = []
+      readError.value = '当前店铺尚未通过审核，请前往商家工作台（/live.html）完成入驻申请与审核。'
     }
   } catch (error) {
     if (version === readVersion) readError.value = error instanceof Error ? error.message : '商品加载失败。'
@@ -208,12 +212,12 @@ function rememberProduct(product: DemoProduct) {
 
 async function submitProduct(input: DemoProductInput, publish: boolean) {
   const old = editing.value
-  const account = merchant.value
+  const account = readyMerchant.value
   let saved: DemoProduct
   if (live) {
-    if (!account) throw new Error('请先登录商家账号。')
+    if (!account) throw new Error('请先登录已通过审核的商家账号。')
     saved = old ? await updateLiveProduct(account, old.id, input) : await createLiveProduct(account, input)
-    if (merchant.value !== account) return
+    if (readyMerchant.value !== account) return
   } else {
     saved = old ? await updateProduct(old.id, input) : await createProduct(input)
   }
@@ -225,12 +229,12 @@ async function submitProduct(input: DemoProductInput, publish: boolean) {
 
 async function toggleProduct(product: DemoProduct) {
   const published = !product.published
-  const account = merchant.value
+  const account = readyMerchant.value
   let saved: DemoProduct
   if (live) {
-    if (!account) throw new Error('请先登录商家账号。')
+    if (!account) throw new Error('请先登录已通过审核的商家账号。')
     await setLiveProductPublished(account, product.id, published)
-    if (merchant.value !== account) return
+    if (readyMerchant.value !== account) return
     saved = { ...product, published }
   } else {
     saved = await setProductPublished(product.id, published)

@@ -32,7 +32,7 @@ import {
   type ShopDirectoryQuery,
 } from './mall-routes'
 
-type PreviewBlockReason = '' | 'unauthenticated' | 'password' | 'tenant' | 'session-error'
+type PreviewBlockReason = '' | 'unauthenticated' | 'password' | 'unapproved' | 'tenant' | 'session-error'
 
 const previewMode = isMerchantPreviewSearch(window.location.search)
 const hash = shallowRef(window.location.hash || '#home')
@@ -60,7 +60,7 @@ let readSequence = 0
 const currentShopId = computed(() => route.value.kind === 'shop' ? route.value.shop : undefined)
 const currentPublicShop = computed(() => {
   if (!currentShopId.value) return undefined
-  if (previewMode && merchantSession.value?.tenantId === currentShopId.value) {
+  if (previewMode && merchantSession.value?.shopReady && merchantSession.value.tenantId === currentShopId.value && merchantSession.value.shopName) {
     return { id: merchantSession.value.tenantId, name: merchantSession.value.shopName }
   }
   return publicDirectory.value.find(store => store.id === currentShopId.value)
@@ -219,7 +219,7 @@ function clearPreviewData() {
   publicProducts.value = []
 }
 
-async function verifyMerchantPreview(sequence: number, targetShopId?: string): Promise<liveApi.MerchantSession | null> {
+async function verifyMerchantPreview(sequence: number, targetShopId?: string): Promise<liveApi.ReadyMerchantSession | null> {
   try {
     const session = await liveApi.getMerchantSession()
     if (sequence !== readSequence) return null
@@ -232,6 +232,11 @@ async function verifyMerchantPreview(sequence: number, targetShopId?: string): P
     merchantSession.value = session
     if (session.mustChangePassword) {
       previewBlock.value = 'password'
+      clearPreviewData()
+      return null
+    }
+    if (!liveApi.isReadyMerchantSession(session)) {
+      previewBlock.value = 'unapproved'
       clearPreviewData()
       return null
     }
@@ -413,7 +418,7 @@ onUnmounted(() => {
 <template>
   <div class="mall-app" @click="onLinkClick">
     <PreviewBanner
-      v-if="previewMode && merchantSession && !previewBlock && route.kind === 'shop' && route.shop"
+      v-if="previewMode && merchantSession && merchantSession.shopReady && merchantSession.shopName && !previewBlock && route.kind === 'shop' && route.shop"
       :shop-name="merchantSession.shopName"
       :kind="route.id ? 'product' : 'shop'"
       :published="route.id ? activeProduct?.published : undefined"
@@ -452,11 +457,19 @@ onUnmounted(() => {
             <a class="button primary" href="/live.html">前往修改密码</a>
           </div>
         </template>
+        <template v-else-if="previewBlock === 'unapproved'">
+          <h1>店铺尚未通过审核</h1>
+          <p>当前商家账号尚未开通店铺或店铺尚未通过平台审核，暂无法预览 C 端店铺页面。请返回商家工作台查看入驻进度。</p>
+          <div class="mall-state-actions">
+            <a class="button primary" href="/live.html">返回商家工作台</a>
+            <a class="button secondary" href="/index.html#home">前往星河商城首页</a>
+          </div>
+        </template>
         <template v-else-if="previewBlock === 'tenant'">
           <h1>当前登录商家与预览店铺不一致</h1>
-          <p>您当前登录的是「{{ merchantSession?.shopName }}」，无法跨店预览其他店铺页面。</p>
+          <p>您当前登录的是「{{ merchantSession?.shopName || merchantSession?.username }}」，无法跨店预览其他店铺页面。</p>
           <div class="mall-state-actions">
-            <a v-if="merchantSession" class="button primary" :href="mallShopHref(merchantSession.tenantId, undefined, { preview: true })">
+            <a v-if="merchantSession?.tenantId" class="button primary" :href="mallShopHref(merchantSession.tenantId, undefined, { preview: true })">
               预览我的店铺
             </a>
             <a class="button secondary" href="/live.html">返回商家工作台</a>

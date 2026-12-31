@@ -30,9 +30,23 @@ final class AccountPrincipal extends User {
         this.shopAccessVersion = access.shopAccessVersion();
     }
 
-    /** 校验数据库实时访问状态与当前会话快照的角色、归属店铺及双版本号是否完全一致。 */
+    /**
+     * 校验数据库实时访问状态与当前会话快照的角色、归属店铺及双版本号是否一致。
+     * 额外放行未开店商家首次绑定店铺（{@code shopId == null -> non-null} 且 {@code shopAccessVersion == 0}）的多标签懒刷新演进。
+     */
     boolean matches(AccountCredentialsRepository.Access access) {
-        return access.canSignIn() && role.equals(access.role()) && Objects.equals(shopId, access.shopId())
-                && sessionVersion == access.sessionVersion() && shopAccessVersion == access.shopAccessVersion();
+        if (!access.canSignIn() || !role.equals(access.role()) || sessionVersion != access.sessionVersion()) {
+            return false;
+        }
+        if (Objects.equals(shopId, access.shopId())) {
+            return shopAccessVersion == access.shopAccessVersion();
+        }
+        return AccountCredentialsRepository.Access.MERCHANT.equals(role)
+                && shopId == null && access.shopId() != null && access.shopAccessVersion() == 0;
+    }
+
+    boolean needsShopRefresh(AccountCredentialsRepository.Access access) {
+        return AccountCredentialsRepository.Access.MERCHANT.equals(role)
+                && shopId == null && access.shopId() != null;
     }
 }

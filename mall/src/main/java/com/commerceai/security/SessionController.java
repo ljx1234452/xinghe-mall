@@ -43,12 +43,13 @@ public class SessionController {
         return noStore(new PlatformSession(principal.getName(), token.getHeaderName(), token.getParameterName(), token.getToken()));
     }
 
-    /** 查询商家当前登录租户身份、店铺名称、强制改密标记与 CSRF 令牌。 */
+    /** 查询商家当前登录身份、入驻审核状态、店铺名称、强制改密标记与 CSRF 令牌。 */
     @GetMapping("/api/merchant/session")
     public ResponseEntity<MerchantSession> merchantSession(HttpServletRequest request, CsrfToken token) {
         var merchant = MerchantIdentity.require(request);
-        return noStore(new MerchantSession(merchant.tenantId(), merchant.shopName(), token.getHeaderName(),
-                token.getParameterName(), token.getToken(), merchant.mustChangePassword()));
+        return noStore(new MerchantSession(merchant.username(), merchant.tenantId(), merchant.shopName(),
+                merchant.approvalStatus(), merchant.shopReady(), merchant.reviewReason(),
+                token.getHeaderName(), token.getParameterName(), token.getToken(), merchant.mustChangePassword()));
     }
 
     /**
@@ -104,7 +105,8 @@ public class SessionController {
 
     public record SessionCsrf(String csrfHeader, String csrfParameter, String csrfToken) {}
     public record PlatformSession(String username, String csrfHeader, String csrfParameter, String csrfToken) {}
-    public record MerchantSession(String tenantId, String shopName, String csrfHeader, String csrfParameter,
+    public record MerchantSession(String username, String tenantId, String shopName, String approvalStatus,
+                                  boolean shopReady, String reviewReason, String csrfHeader, String csrfParameter,
                                   String csrfToken, boolean mustChangePassword) {}
     public record PasswordChange(String password, String currentPassword) {
         @Override

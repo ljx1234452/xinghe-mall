@@ -22,6 +22,7 @@ import java.util.Optional;
 
 import static com.commerceai.security.AccountCredentialsRepository.Access.MERCHANT;
 import static com.commerceai.security.AccountCredentialsRepository.Access.PLATFORM_ADMIN;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -227,6 +228,83 @@ class SessionSecurityTest {
         stubCredentials(merchant(true, true, false, 2, 2), hash);
         mvc.perform(get(MERCHANT_SESSION).session(beforeAccountStop)).andExpect(status().isUnauthorized());
         mvc.perform(get(MERCHANT_SESSION).session(login(MERCHANT_NAME, NEW_PASSWORD))).andExpect(status().isOk());
+    }
+
+    @Test
+    void unapprovedMerchantsCanSignInButAreBlockedFromShopBusinessEndpointsAndLazyRefreshOnShopBind() throws Exception {
+        String hash = passwords.encode("123456");
+        var unlinked = new AccountCredentialsRepository.Access(MERCHANT_NAME, null, null,
+                MERCHANT, true, false, false, 0, 0, null, null);
+        stubCredentials(unlinked, hash);
+
+        // 支持大小写归一化登录与短密码（123456）
+        var session = login("Merchant-Test", "123456");
+        mvc.perform(get(MERCHANT_SESSION).session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value(MERCHANT_NAME))
+                .andExpect(jsonPath("$.tenantId").isEmpty())
+                .andExpect(jsonPath("$.approvalStatus").value("none"))
+                .andExpect(jsonPath("$.shopReady").value(false));
+
+        // 传入不匹配的 X-Expected-Tenant 返回 401 但不销毁未开店会话
+        mvc.perform(get(MERCHANT_SESSION).session(session).header("X-Expected-Tenant", "some-shop"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get(MERCHANT_SESSION).session(session)).andExpect(status().isOk());
+
+        // 未开店状态拦截全部店铺业务接口，返回 RFC 7807 403 + no-store
+        for (String path : new String[]{
+                "/api/merchant/products", "/api/merchant/orders", "/api/merchant/after-sales",
+                "/api/merchant/support", "/api/merchant/support/events", "/api/merchant/assistant"}) {
+            mvc.perform(get(path).session(session))
+                    .andExpect(status().isForbidden())
+                    .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+                    .andExpect(header().string(HttpHeaders.CONTENT_TYPE, org.hamcrest.Matchers.containsString("application/problem+json")))
+                    .andExpect(jsonPath("$.status").value(403))
+                    .andExpect(jsonPath("$.detail").isNotEmpty());
+        }
+
+        // 未开店商家仍可主动改密（仍保留 8 位下限）
+        mvc.perform(post(CHANGE_PASSWORD).session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"currentPassword":"123456","password":"short"}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        // 模拟另一标签页提交开店申请进入 pending（access_version 仍为 0），当前旧会话应懒刷新不掉线
+        var pending = new AccountCredentialsRepository.Access(MERCHANT_NAME, SHOP_ID, "测试小店",
+                MERCHANT, true, false, false, 0, 0, "pending", null);
+        stubCredentials(pending, hash);
+        mvc.perform(get(MERCHANT_SESSION).session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tenantId").value(SHOP_ID))
+                .andExpect(jsonPath("$.approvalStatus").value("pending"))
+                .andExpect(jsonPath("$.shopReady").value(false));
+        SecurityContext refreshedContext = (SecurityContext) session.getAttribute(
+                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
+        assertNull(refreshedContext.getAuthentication().getCredentials());
+        assertNull(((AccountPrincipal) refreshedContext.getAuthentication().getPrincipal()).getPassword());
+
+        // pending 与 rejected 状态仍拦截业务接口返回 403
+        mvc.perform(get("/api/merchant/products").session(session)).andExpect(status().isForbidden());
+        var rejected = new AccountCredentialsRepository.Access(MERCHANT_NAME, SHOP_ID, "测试小店",
+                MERCHANT, true, false, false, 0, 0, "rejected", "店铺名称不规范");
+        stubCredentials(rejected, hash);
+        mvc.perform(get(MERCHANT_SESSION).session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.approvalStatus").value("rejected"))
+                .andExpect(jsonPath("$.reviewReason").value("店铺名称不规范"))
+                .andExpect(jsonPath("$.shopReady").value(false));
+        mvc.perform(get("/api/merchant/orders").session(session)).andExpect(status().isForbidden());
+
+        // 审核通过且不递增 access_version：同一会话无缝刷新为 shopReady=true
+        var approved = new AccountCredentialsRepository.Access(MERCHANT_NAME, SHOP_ID, "测试小店",
+                MERCHANT, true, true, false, 0, 0, "approved", null);
+        stubCredentials(approved, hash);
+        mvc.perform(get(MERCHANT_SESSION).session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.approvalStatus").value("approved"))
+                .andExpect(jsonPath("$.shopReady").value(true));
+        assertEquals(MERCHANT_NAME, ((AccountPrincipal) refreshedContext.getAuthentication().getPrincipal()).getUsername());
     }
 
     private static AccountCredentialsRepository.Access merchant(boolean enabled, boolean shopEnabled, boolean temporary,

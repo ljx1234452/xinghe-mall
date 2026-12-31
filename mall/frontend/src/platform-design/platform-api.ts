@@ -5,8 +5,8 @@
  */
 import { loginBlockMessage, type SessionCsrf } from '../product-api'
 import {
-  changeAccountStatus, changeShopStatus, DesignError, openShop, renameShop, resetAccountPassword,
-  type CustomerAccount, type MerchantAccount, type OpenShopInput, type Shop, type Status, type StatusFilter,
+  approveShop, changeAccountStatus, changeShopStatus, DesignError, openShop, rejectShop, renameShop, resetAccountPassword,
+  type ApprovalFilter, type CustomerAccount, type MerchantAccount, type OpenShopInput, type Shop, type Status, type StatusFilter,
 } from './model'
 
 const shopsPath = '/api/platform/shops'
@@ -14,18 +14,20 @@ const accountsPath = '/api/platform/accounts'
 const customersPath = '/api/platform/customers'
 
 export type DirectoryMode = 'shops' | 'accounts' | 'customers'
-export type DirectoryQuery = { q: string; status: StatusFilter }
+export type DirectoryQuery = { q: string; status: StatusFilter; approvalStatus?: ApprovalFilter }
 export type CustomerPage = { accounts: CustomerAccount[]; hasNext: boolean }
 export type PlatformSession = SessionCsrf & { username: string }
 export type ShopDetail = { shop: Shop; accounts: MerchantAccount[] }
 type OpenShopResult = { shop: Shop; account: MerchantAccount; temporaryPassword: string }
-type FieldName = keyof OpenShopInput | 'reason' | 'status'
+type FieldName = keyof OpenShopInput | 'reason' | 'status' | 'approvalStatus'
 
 /** 平台写操作统一契约，供弹窗组件在不感知底层是真实 API 还是本地原型存储的情况下提交变更 */
 export interface PlatformWriter {
   openShop(input: OpenShopInput): Promise<OpenShopResult>
   renameShop(id: string, name: string): Promise<unknown>
   changeShopStatus(id: string, status: Status, reason: string): Promise<unknown>
+  approveShop(id: string): Promise<unknown>
+  rejectShop(id: string, reason: string): Promise<unknown>
   changeAccountStatus(account: MerchantAccount | CustomerAccount, status: Status): Promise<unknown>
   resetAccountPassword(account: MerchantAccount | CustomerAccount): Promise<string>
 }
@@ -68,8 +70,10 @@ function itemPath(base: string, id: string) {
   return `${base}/${encodeURIComponent(id)}`
 }
 
-function queryPath(base: string, { q, status }: DirectoryQuery) {
-  return `${base}?${new URLSearchParams({ q, status })}`
+function queryPath(base: string, { q, status, approvalStatus }: DirectoryQuery, includeApproval = false) {
+  const params = new URLSearchParams({ q, status })
+  if (includeApproval) params.set('approvalStatus', approvalStatus ?? 'all')
+  return `${base}?${params}`
 }
 
 function sessionForm(action: 'login' | 'logout', csrf: SessionCsrf, fields: Record<string, string> = {}) {
@@ -108,7 +112,7 @@ export async function signOut(session: PlatformSession) {
 }
 
 export function loadShops(query: DirectoryQuery, signal: AbortSignal) {
-  return json<Shop[]>(queryPath(shopsPath, query), { signal })
+  return json<Shop[]>(queryPath(shopsPath, query, true), { signal })
 }
 
 export function loadAccounts(query: DirectoryQuery, signal: AbortSignal) {
@@ -116,7 +120,7 @@ export function loadAccounts(query: DirectoryQuery, signal: AbortSignal) {
 }
 
 export function loadCustomers(query: DirectoryQuery, page: number, signal: AbortSignal) {
-  const params = new URLSearchParams({ ...query, page: String(page) })
+  const params = new URLSearchParams({ q: query.q, status: query.status, page: String(page) })
   return json<CustomerPage>(`${customersPath}?${params}`, { signal })
 }
 
@@ -140,6 +144,8 @@ export function liveWriter(session: PlatformSession): PlatformWriter {
     openShop: input => write<OpenShopResult>(shopsPath, 'POST', input),
     renameShop: (id, name) => write<Shop>(`${itemPath(shopsPath, id)}/name`, 'PUT', { name }),
     changeShopStatus: (id, status, reason) => write<Shop>(`${itemPath(shopsPath, id)}/status`, 'PUT', { status, reason }),
+    approveShop: id => write<Shop>(`${itemPath(shopsPath, id)}/approve`, 'POST'),
+    rejectShop: (id, reason) => write<Shop>(`${itemPath(shopsPath, id)}/reject`, 'POST', { reason }),
     changeAccountStatus: (account, status) => {
       const path = 'id' in account ? itemPath(customersPath, account.id) : itemPath(accountsPath, account.username)
       return write<MerchantAccount | CustomerAccount>(`${path}/status`, 'PUT', { status })
@@ -161,6 +167,8 @@ export function demoWriter(operator: string): PlatformWriter {
     openShop: async input => openShop(input, operator),
     renameShop: async (id, name) => renameShop(id, name),
     changeShopStatus: async (id, status, reason) => changeShopStatus(id, status, reason, operator),
+    approveShop: async id => approveShop(id, operator),
+    rejectShop: async (id, reason) => rejectShop(id, reason, operator),
     changeAccountStatus: async (account, status) => changeAccountStatus(account.username, status, operator),
     resetAccountPassword: async account => resetAccountPassword(account.username, operator),
   }

@@ -248,7 +248,7 @@ button:disabled { cursor: not-allowed; }
 
 .shop-summary {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-bottom: 24px;
   border: 1px solid var(--line);
   border-left: 3px solid var(--blue);
@@ -278,6 +278,7 @@ button:disabled { cursor: not-allowed; }
   line-height: 1;
 }
 
+.summary-item.pending .summary-value { color: #9a5b13; }
 .summary-item.enabled .summary-value { color: var(--success); }
 .summary-item.disabled .summary-value { color: var(--muted); }
 
@@ -395,6 +396,8 @@ button:disabled { cursor: not-allowed; }
 }
 
 .status-pill::before { width: 6px; height: 6px; border-radius: 50%; background: currentColor; content: ""; }
+.status-pill.pending { border-color: #edd4a8; color: #8a4f0e; background: #fff5e3; }
+.status-pill.rejected { border-color: #f0c4c4; color: var(--danger); background: #fff1f1; }
 .status-pill.enabled { border-color: #d1e9da; color: var(--success); background: #edf8f1; }
 .status-pill.disabled { border-color: #e2e8f0; color: #526480; background: #f1f4f8; }
 .table-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 9px; }
@@ -551,8 +554,10 @@ button:disabled { cursor: not-allowed; }
   .platform-workspace { padding-block: 24px 37px; }
   .page-heading { margin-bottom: 17px; }
   .page-heading p { margin-top: 5px; }
-  .shop-summary { margin-bottom: 17px; }
+  .shop-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 17px; }
   .summary-item { flex-direction: column; align-items: flex-start; gap: 5px; padding: 11px 10px; }
+  .summary-item:nth-child(odd) { border-left: 0; }
+  .summary-item:nth-child(n+3) { border-top: 1px solid var(--line); }
   .toolbar { padding: 14px 14px 11px; }
   .directory-meta { padding-inline: 14px; }
   .directory-table th:first-child, .directory-table td:first-child { padding-left: 14px; }

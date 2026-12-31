@@ -9,13 +9,13 @@ import OrderDetails from '../order-design/OrderDetails.vue'
 import OrderDirectory from '../order-design/OrderDirectory.vue'
 import { changeOrder, listOrders, loadOrder, OrderRequestError } from '../order-design/live-api'
 import type { OrderAction, OrderView } from '../order-design/model'
-import type { MerchantSession } from '../product-api'
+import type { ReadyMerchantSession } from '../product-api'
 import './merchant-orders.css'
 
 const { active, number, session, handleSessionError } = defineProps<{
   active: boolean
   number?: string
-  session: MerchantSession
+  session: ReadyMerchantSession
   handleSessionError: (error: unknown) => Promise<boolean>
 }>()
 const emit = defineEmits<{ navigate: [number?: string] }>()

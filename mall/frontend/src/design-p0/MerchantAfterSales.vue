@@ -10,10 +10,10 @@ import AfterSaleSummary from '../order-design/AfterSaleSummary.vue'
 import { afterSaleReasons, afterSaleRefundSucceeded, afterSaleStates, afterSaleStatusText, afterSaleTextLimit, afterSaleTypes, isRefundAfterSale, type AfterSaleAction, type AfterSaleStatus, type AfterSaleTicket } from '../order-design/after-sales'
 import { listMerchantAfterSales, loadMerchantAfterSale, OrderRequestError, updateAfterSale } from '../order-design/live-api'
 import { amount, dateTime, statusLabels } from '../order-design/model'
-import type { MerchantSession } from '../product-api'
+import type { ReadyMerchantSession } from '../product-api'
 import { afterSalesHref, ordersHref } from './routes'
 
-const { id, session, handleSessionError } = defineProps<{ id?: string; session: MerchantSession; handleSessionError: (error: unknown) => Promise<boolean> }>()
+const { id, session, handleSessionError } = defineProps<{ id?: string; session: ReadyMerchantSession; handleSessionError: (error: unknown) => Promise<boolean> }>()
 const tickets = shallowRef<AfterSaleTicket[]>([])
 const ticket = shallowRef<AfterSaleTicket>()
 const filter = shallowRef<'all' | AfterSaleStatus>('all')

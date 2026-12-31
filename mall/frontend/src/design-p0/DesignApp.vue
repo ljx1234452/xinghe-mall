@@ -8,6 +8,7 @@
  */
 import { computed, nextTick, onMounted, onUnmounted, shallowRef, useTemplateRef, watch } from 'vue'
 import MerchantPasswordChange from '../MerchantPasswordChange.vue'
+import MerchantOnboarding from './MerchantOnboarding.vue'
 import ProductEditor from './ProductEditor.vue'
 import MerchantOrders from './MerchantOrders.vue'
 import MerchantAfterSales from './MerchantAfterSales.vue'
@@ -59,13 +60,23 @@ const listHref = computed(() => routeHref({ kind: 'list' }, orderSection.value |
 const demoSession = shallowRef<ShopId | null>(live ? null : readSession())
 const liveSession = shallowRef<api.MerchantSession>()
 const passwordRequired = computed(() => liveSession.value?.mustChangePassword === true)
-const session = computed(() => live ? (passwordRequired.value ? null : liveSession.value?.tenantId ?? null) : demoSession.value)
+const readySession = computed<api.ReadyMerchantSession | undefined>(() =>
+  api.isReadyMerchantSession(liveSession.value) ? liveSession.value : undefined,
+)
+const onboardingRequired = computed(() =>
+  live && Boolean(liveSession.value) && !passwordRequired.value && !readySession.value,
+)
+const session = computed(() => live ? (passwordRequired.value ? null : readySession.value?.tenantId ?? null) : demoSession.value)
 const checkingSession = shallowRef(live)
 const checkingError = shallowRef('')
 const loggingIn = shallowRef(false)
+const registering = shallowRef(false)
+const authMode = shallowRef<'login' | 'register'>('login')
+const loginUsernameValue = shallowRef('')
+const registerNotice = shallowRef('')
 const loggingOut = shallowRef(false)
 const lastShop = shallowRef<ShopId>(demoSession.value ?? 'a')
-const shopName = computed(() => live ? liveSession.value?.shopName ?? '' : previewCatalog.shops[demoSession.value ?? lastShop.value].name)
+const shopName = computed(() => live ? liveSession.value?.shopName || liveSession.value?.username || '' : previewCatalog.shops[demoSession.value ?? lastShop.value].name)
 const shopMark = computed(() => live ? Array.from(shopName.value)[0] : previewCatalog.shops[demoSession.value ?? lastShop.value].mark)
 const publicShop = computed(() => route.value.kind === 'shop' ? route.value.shop : undefined)
 const customerPages = computed(() => '/orders.html' + (publicShop.value ? '?shop=' + encodeURIComponent(publicShop.value) : ''))
@@ -114,6 +125,7 @@ const authMessage = shallowRef('')
 const passwordChanged = shallowRef(false)
 const passwordDialogOpen = shallowRef(false)
 const merchantLoginUsername = useTemplateRef<HTMLInputElement>('merchantLoginUsername')
+const merchantLoginPassword = useTemplateRef<HTMLInputElement>('merchantLoginPassword')
 const publicationDialog = shallowRef<HTMLDialogElement>()
 const publicationTarget = shallowRef<Product>()
 const mainRegion = shallowRef<HTMLElement>()
@@ -404,13 +416,22 @@ function requestMessage(error: unknown, fallback: string) {
 }
 
 function applyLiveSession(value: api.MerchantSession) {
-  resumeEditor = !value.mustChangePassword && suspendedEditorShop.value === value.tenantId && isEditor.value && editorReady.value
+  resumeEditor = !value.mustChangePassword && value.shopReady && value.tenantId != null
+    && suspendedEditorShop.value === value.tenantId && isEditor.value && editorReady.value
   if (!resumeEditor) clearEditor()
   suspendedEditorShop.value = undefined
   authMessage.value = ''
+  registerNotice.value = ''
   passwordChanged.value = false
   liveSession.value = value
   if (!isPublic.value) focusPage()
+}
+
+function switchAuthMode(mode: 'login' | 'register') {
+  authMode.value = mode
+  authMessage.value = ''
+  passwordChanged.value = false
+  if (mode === 'register') registerNotice.value = ''
 }
 
 async function checkLiveSession() {
@@ -429,16 +450,51 @@ async function checkLiveSession() {
 async function loginLive(event: SubmitEvent) {
   if (loggingIn.value || checkingSession.value) return
   const fields = new FormData(event.currentTarget as HTMLFormElement)
+  const username = String(fields.get('username') ?? '').trim()
+  const password = String(fields.get('password') ?? '')
   loggingIn.value = true
   authMessage.value = ''
   passwordChanged.value = false
+  registerNotice.value = ''
   try {
-    applyLiveSession(await api.signIn(String(fields.get('username')).trim(), String(fields.get('password'))))
+    applyLiveSession(await api.signIn(username, password))
   } catch (error) {
     authMessage.value = error instanceof api.MerchantSignInError
       ? error.message : '登录失败，请检查连接后重试。'
   } finally {
     loggingIn.value = false
+  }
+}
+
+async function registerLive(event: SubmitEvent) {
+  if (registering.value || checkingSession.value) return
+  const form = event.currentTarget as HTMLFormElement
+  const fields = new FormData(form)
+  const username = String(fields.get('username') ?? '').trim()
+  const password = String(fields.get('password') ?? '')
+  const confirmation = String(fields.get('confirmation') ?? '')
+  authMessage.value = ''
+  if (!password.trim() || new TextEncoder().encode(password).length > 72) {
+    authMessage.value = '请输入密码，不得为空白且不得超过 72 字节。'
+    return
+  }
+  if (password !== confirmation) {
+    authMessage.value = '两次输入的密码不一致。'
+    return
+  }
+  registering.value = true
+  try {
+    const created = await api.registerMerchant(username, password)
+    form.reset()
+    loginUsernameValue.value = created.username
+    authMode.value = 'login'
+    registerNotice.value = `账号「${created.username}」注册成功，请登录并提交开店申请。`
+    void nextTick(() => merchantLoginPassword.value?.focus())
+  } catch (error) {
+    authMessage.value = error instanceof api.MerchantRegistrationError
+      ? error.message : '注册失败，请检查连接后重试。'
+  } finally {
+    registering.value = false
   }
 }
 
@@ -489,16 +545,21 @@ function confirmPasswordChange() {
 async function logout() {
   if ((!session.value && !liveSession.value) || loggingOut.value || !canLeave()) return
   if (live) {
-    if (!liveSession.value) return
+    const previous = liveSession.value
+    if (!previous) return
     loggingOut.value = true
-    const tenant = liveSession.value.tenantId
     try {
       const current = await api.getMerchantSession()
-      if (current?.tenantId === tenant) await api.signOut(current)
+      if (current?.username === previous.username
+          && (previous.tenantId == null || current.tenantId === previous.tenantId)) {
+        await api.signOut(current)
+      }
     }
     catch {
       try {
-        if ((await api.getMerchantSession())?.tenantId === tenant) {
+        const rechecked = await api.getMerchantSession()
+        if (rechecked?.username === previous.username
+            && (previous.tenantId == null || rechecked.tenantId === previous.tenantId)) {
           notice.value = { text: '退出失败，请重试。' }
           return
         }
@@ -511,7 +572,7 @@ async function logout() {
   logoutLocally()
 }
 
-/** 统一处理 B 端接口 401/403 异常：401 直接转重新登录；403 时刷新会话核对是否仅 CSRF 过期，若租户已变更或失效则安全登出 */
+/** 统一处理 B 端接口 401/403 异常：401 直接转重新登录；403 时以 username 为主身份比对键刷新会话，允许未开店->已绑店演进并防双未开店串号 */
 async function handleSessionError(error: unknown) {
   if (!(error instanceof api.LiveRequestError || error instanceof OrderRequestError) || !liveSession.value) return false
   if (error.status === 401) {
@@ -519,9 +580,11 @@ async function handleSessionError(error: unknown) {
     return true
   }
   if (error.status !== 403) return false
+  const previous = liveSession.value
   try {
     const current = await api.getMerchantSession()
-    if (current && current.tenantId === liveSession.value?.tenantId) {
+    if (current && current.username === previous.username
+        && (previous.tenantId == null || current.tenantId === previous.tenantId)) {
       liveSession.value = current
       return false
     }
@@ -539,7 +602,7 @@ async function save(input: ProductInput) {
   const shop = session.value
   if (!shop || saving.value || conflict.value) return
   const existing = activeProduct.value
-  const credentials = liveSession.value
+  const credentials = readySession.value
   if (live && !credentials) return
   saving.value = true
   saveError.value = ''
@@ -603,7 +666,7 @@ async function confirmPublication(product: Product) {
 async function publish() {
   const product = publicationTarget.value
   const shop = session.value
-  const credentials = liveSession.value
+  const credentials = readySession.value
   publicationDialog.value?.close()
   if (!shop || !product || writesUnavailable() || (live && !credentials)) return
   notice.value = undefined
@@ -703,7 +766,7 @@ async function confirmOutOfStock() {
 }
 
 /** 将大批量上下架目标按每批 50 件分片串行提交，中途若遇网络或服务异常则明确区分“结果未知”与“尚未提交”的剩余分片 */
-async function liveBatchOutcomes(credentials: api.MerchantSession, products: PublicationItem[], published: boolean, outOfStockOnly: boolean) {
+async function liveBatchOutcomes(credentials: api.ReadyMerchantSession, products: PublicationItem[], published: boolean, outOfStockOnly: boolean) {
   const outcomes: (PublicationResult & { reason?: string })[] = []
   const pageSize = 50
   for (let offset = 0; offset < products.length; offset += pageSize) {
@@ -728,7 +791,7 @@ async function liveBatchOutcomes(credentials: api.MerchantSession, products: Pub
 async function publishBatch() {
   const target = batchTarget.value
   const shop = session.value
-  const credentials = liveSession.value
+  const credentials = readySession.value
   const sourceHash = hash.value
   publicationDialog.value?.close()
   if (!target || !shop || writesUnavailable() || (live && !credentials)) return
@@ -877,9 +940,9 @@ onUnmounted(() => {
           <span class="preview-link-short" aria-hidden="true">预览店铺</span>
         </a>
       </nav>
-      <div v-if="session" class="account">
+      <div v-if="session || onboardingRequired" class="account">
         <span class="shop-mark" aria-hidden="true">{{ shopMark }}</span>
-        <div v-if="live" class="account-switch">当前店铺 <strong>{{ shopName }}</strong></div>
+        <div v-if="live" class="account-switch">{{ session ? '当前店铺' : '商家账号' }} <strong>{{ shopName }}</strong></div>
         <label v-else class="account-switch">演示店铺
           <select ref="accountSelect" :value="session" aria-label="切换演示店铺" @change="changeShop">
             <option v-for="shop in previewCatalog.shopIds" :key="shop" :value="shop">{{ previewCatalog.shops[shop].name }}</option>
@@ -904,15 +967,16 @@ onUnmounted(() => {
           </template>
           <strong v-else-if="session && assistantSection">智能客服</strong>
           <strong v-else-if="session && supportSection">客服工作台</strong>
+          <strong v-else-if="onboardingRequired">店铺入驻</strong>
           <template v-else>
             <a v-if="session && route.kind !== 'list'" :href="listHref">商品管理</a>
-            <strong v-else>{{ session ? '商品管理' : passwordRequired ? '修改临时密码' : '登录' }}</strong>
+            <strong v-else>{{ session ? '商品管理' : passwordRequired ? '修改临时密码' : authMode === 'register' ? '商家注册' : '登录' }}</strong>
             <template v-if="session && route.kind !== 'list'">
               <span aria-hidden="true">/</span><strong>{{ { new: '新增商品', edit: '编辑商品', preview: '商家预览' }[route.kind as ProductRoute] }}</strong>
             </template>
           </template>
         </div>
-        <div v-if="session || passwordRequired" class="top-actions">
+        <div v-if="session || Boolean(liveSession)" class="top-actions">
           <div v-if="!live" class="scenario" @keydown.esc.stop="closeScenarios(true)">
             <button ref="scenarioToggle" type="button" class="button secondary compact" :aria-expanded="scenarioOpen" aria-controls="scenario-options" @click="toggleScenarios">
               场景模拟 <span class="chevron" aria-hidden="true"></span>
@@ -930,7 +994,7 @@ onUnmounted(() => {
               <button type="button" @click="changeFixture('reset')">恢复演示数据</button>
             </div>
           </div>
-          <button v-if="live && session" type="button" class="button ghost compact" aria-haspopup="dialog"
+          <button v-if="live && Boolean(liveSession) && !passwordRequired" type="button" class="button ghost compact" aria-haspopup="dialog"
             :disabled="loggingOut || saving || batchBusy || findingOutOfStock || Boolean(writingId)" @click="passwordDialogOpen = true">修改密码</button>
           <button type="button" class="button ghost compact logout" :disabled="loggingOut || saving || batchBusy" @click="logout">{{ loggingOut ? '正在退出…' : '退出' }}</button>
         </div>
@@ -973,6 +1037,9 @@ onUnmounted(() => {
         <MerchantPasswordChange v-if="!isPublic && liveSession && passwordRequired" class="login-panel" :session="liveSession"
           @changed="onPasswordChanged" @expired="logoutLocally(true)" />
 
+        <MerchantOnboarding v-else-if="!isPublic && onboardingRequired && liveSession" :key="liveSession.username"
+          :session="liveSession" :handle-session-error="handleSessionError" @updated="applyLiveSession" />
+
         <section v-else-if="!isPublic && !session && (checkingSession || checkingError)" class="state-panel" :role="checkingError ? 'alert' : 'status'">
           <h1>{{ checkingError ? '暂时无法连接商城' : '正在检查登录状态' }}</h1>
           <p v-if="checkingError">{{ checkingError }}</p>
@@ -980,13 +1047,33 @@ onUnmounted(() => {
         </section>
         <section v-else-if="!isPublic && !session" class="login-panel">
           <span class="brand-mark" aria-hidden="true">星</span>
-          <h1>商家登录</h1>
-          <p v-if="passwordChanged" role="status">密码已更新，请使用新密码登录。</p>
+          <div v-if="live" class="auth-mode-tabs" role="tablist" aria-label="商家认证方式">
+            <button type="button" role="tab" :aria-selected="authMode === 'login'" @click="switchAuthMode('login')">商家登录</button>
+            <button type="button" role="tab" :aria-selected="authMode === 'register'" @click="switchAuthMode('register')">商家注册</button>
+          </div>
+          <h1>{{ live && authMode === 'register' ? '注册商家账号' : '商家登录' }}</h1>
+          <p v-if="passwordChanged" class="auth-success" role="status">密码已更新，请使用新密码登录。</p>
+          <p v-if="registerNotice" class="auth-success" role="status">{{ registerNotice }}</p>
           <p v-if="authMessage" class="auth-message" role="alert">{{ authMessage }}</p>
-          <form v-if="live" class="live-login-form" :aria-busy="loggingIn" @submit.prevent="loginLive">
-            <label>账号 <input ref="merchantLoginUsername" name="username" autocomplete="username" required :disabled="loggingIn" /></label>
-            <label>密码 <input type="password" name="password" autocomplete="current-password" required :disabled="loggingIn" /></label>
+          <form v-if="live && authMode === 'login'" class="live-login-form" :aria-busy="loggingIn" @submit.prevent="loginLive">
+            <label>账号 <input ref="merchantLoginUsername" v-model="loginUsernameValue" name="username" autocomplete="username" required :disabled="loggingIn" /></label>
+            <label>密码 <input ref="merchantLoginPassword" type="password" name="password" autocomplete="current-password" required :disabled="loggingIn" /></label>
             <button type="submit" class="button primary" :disabled="loggingIn">{{ loggingIn ? '正在登录…' : '登录' }}</button>
+          </form>
+          <form v-else-if="live && authMode === 'register'" class="live-login-form" :aria-busy="registering" @submit.prevent="registerLive">
+            <label>
+              商家账号
+              <input name="username" autocomplete="username" minlength="3" maxlength="40" required :disabled="registering" placeholder="3–40 位字母、数字、._-，以字母或数字开头" />
+            </label>
+            <label>
+              登录密码
+              <input type="password" name="password" autocomplete="new-password" required :disabled="registering" placeholder="非空白且不超过 72 字节" />
+            </label>
+            <label>
+              确认密码
+              <input type="password" name="confirmation" autocomplete="new-password" required :disabled="registering" placeholder="再次输入登录密码" />
+            </label>
+            <button type="submit" class="button primary" :disabled="registering">{{ registering ? '正在注册…' : '注册账号' }}</button>
           </form>
           <p v-if="!live && !authMessage">选择一家演示店铺进入商品管理。</p>
           <div v-if="!live" class="login-options">
@@ -996,12 +1083,15 @@ onUnmounted(() => {
           </div>
         </section>
 
-        <MerchantOrders v-if="live && session && liveSession && !isPublic" v-show="orderSection" :key="session"
-          :active="orderSection" :number="orderNumber" :session="liveSession" :handle-session-error="handleSessionError"
+        <MerchantOrders v-if="live && session && readySession && !isPublic" v-show="orderSection" :key="session"
+          :active="orderSection" :number="orderNumber" :session="readySession" :handle-session-error="handleSessionError"
           @navigate="openMerchantOrder" />
-        <MerchantAfterSales v-if="live && liveSession && afterSaleSection" :id="afterSaleId" :session="liveSession" :handle-session-error="handleSessionError" />
-        <MerchantAssistant v-if="live && session && liveSession && assistantSection" :key="session" :session="liveSession" :handle-session-error="handleSessionError" />
-        <SupportWorkspace v-if="live && session && liveSession && supportSection" :key="session" role="merchant" :session="liveSession" :handle-session-error="handleSessionError" />
+        <MerchantAfterSales v-if="live && session && readySession && afterSaleSection && !isPublic" :key="session"
+          :id="afterSaleId" :session="readySession" :handle-session-error="handleSessionError" />
+        <MerchantAssistant v-if="live && session && readySession && assistantSection && !isPublic" :key="session"
+          :session="readySession" :handle-session-error="handleSessionError" />
+        <SupportWorkspace v-if="live && session && readySession && supportSection && !isPublic" :key="session"
+          role="merchant" :session="readySession" :handle-session-error="handleSessionError" />
 
         <ProductList v-if="route.kind === 'list' && session" :query="query" :result="listResult" :loading="loading" :error="readError"
           :writing-id="writingId" :feedback="rowFeedback" :href="productHref"
@@ -1066,7 +1156,7 @@ onUnmounted(() => {
       </main>
     </div>
 
-    <MerchantPasswordChange v-if="passwordDialogOpen && session && liveSession && !isPublic" :session="liveSession" dialog
+    <MerchantPasswordChange v-if="passwordDialogOpen && Boolean(liveSession) && !passwordRequired && !isPublic" :session="liveSession!" dialog
       :before-save="confirmPasswordChange" @closed="passwordDialogOpen = false" @changed="onPasswordChanged" @expired="logoutLocally(true)" />
 
     <dialog ref="publicationDialog" class="publication-dialog" aria-labelledby="publication-title" aria-describedby="publication-copy">

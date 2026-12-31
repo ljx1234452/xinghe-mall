@@ -11,11 +11,36 @@ export interface SessionCsrf {
   csrfToken: string
 }
 
-/** B 端商家登录会话上下文，包含租户标识与首次登录强制改密标记 */
+export type ShopApprovalStatus = 'none' | 'pending' | 'approved' | 'rejected'
+
+/** B 端商家登录会话上下文，包含账号名、可选租户标识、入驻审核状态与首次登录强制改密标记 */
 export interface MerchantSession extends SessionCsrf {
+  username: string
+  tenantId: string | null
+  shopName: string | null
+  approvalStatus: ShopApprovalStatus
+  shopReady: boolean
+  reviewReason: string | null
+  mustChangePassword: boolean
+}
+
+/** 已审核通过且绑定店铺的商家会话收窄类型，专供商品/订单/售后/客服/智能客服等业务模块 */
+export type ReadyMerchantSession = MerchantSession & {
   tenantId: string
   shopName: string
-  mustChangePassword: boolean
+  shopReady: true
+}
+
+export function isReadyMerchantSession(session: MerchantSession | null | undefined): session is ReadyMerchantSession {
+  return Boolean(session && session.shopReady && session.tenantId && session.shopName)
+}
+
+export type RegistrationFieldErrors = Partial<Record<'username' | 'password', string>>
+
+export class MerchantRegistrationError extends Error {
+  constructor(readonly status: number, message: string, readonly fieldErrors?: RegistrationFieldErrors) {
+    super(message)
+  }
 }
 
 export type PublicShopSummary = { id: string; name: string }
@@ -96,6 +121,39 @@ export async function submitLogin(path: string, csrfPath: string, username: stri
   return response.status === 403 ? submit() : response
 }
 
+/** 商家自助注册账号：先拉取商家端 CSRF 令牌，遇 403 自动重试一次并解析 ProblemDetail 字段级错误 */
+export async function registerMerchant(username: string, password: string): Promise<{ username: string }> {
+  async function submit() {
+    const csrf = await getJson<SessionCsrf>(await fetch('/api/session/csrf', { cache: 'no-store' }))
+    return fetch('/api/merchant/register', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        [csrf.csrfHeader]: csrf.csrfToken,
+      },
+      body: JSON.stringify({ username, password }),
+    })
+  }
+
+  let response = await submit()
+  if (response.status === 403) response = await submit()
+  if (response.ok) return response.json() as Promise<{ username: string }>
+  const problem = await response.json().catch(() => null) as {
+    detail?: string
+    fieldErrors?: RegistrationFieldErrors
+  } | null
+  const fieldDetail = problem?.fieldErrors?.username || problem?.fieldErrors?.password
+  throw new MerchantRegistrationError(
+    response.status,
+    fieldDetail || problem?.detail || ({
+      403: '注册校验失败，请刷新页面后重试。',
+      409: '该商家账号已存在。',
+    } as Record<number, string>)[response.status] || `注册失败（${response.status}），请重试。`,
+    problem?.fieldErrors,
+  )
+}
+
 /** 获取当前商家登录会话，未登录或无权限时返回 null 以便前端切回登录态 */
 export async function getMerchantSession(): Promise<MerchantSession | null> {
   const response = await fetch('/api/merchant/session', { cache: 'no-store' })
@@ -127,29 +185,30 @@ export async function getShopProduct(shopId: string, id: string): Promise<Produc
   return response.status === 404 ? null : getJson<Product>(response)
 }
 
-/** 构造商家端写请求配置，注入 CSRF 请求头与 X-Expected-Tenant 防止多标签页串租户误写 */
+/** 构造商家端写请求配置，注入 CSRF 请求头，仅在已绑定店铺（tenantId 非空）时附带 X-Expected-Tenant */
 function jsonWrite(session: MerchantSession, method: 'POST' | 'PUT', data: object): RequestInit {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    [session.csrfHeader]: session.csrfToken,
+  }
+  if (session.tenantId) headers['X-Expected-Tenant'] = session.tenantId
   return {
     method,
-    headers: {
-      'Content-Type': 'application/json',
-      [session.csrfHeader]: session.csrfToken,
-      'X-Expected-Tenant': session.tenantId,
-    },
+    headers,
     body: JSON.stringify(data),
   }
 }
 
-export async function createProduct(session: MerchantSession, form: ProductForm) {
+export async function createProduct(session: ReadyMerchantSession, form: ProductForm) {
   return getJson<Product>(await fetch(merchantProductsUrl, jsonWrite(session, 'POST', form)))
 }
 
-export async function updateProduct(session: MerchantSession, id: string, form: ProductForm) {
+export async function updateProduct(session: ReadyMerchantSession, id: string, form: ProductForm) {
   const url = `${merchantProductsUrl}/${encodeURIComponent(id)}`
   return getJson<Product>(await fetch(url, jsonWrite(session, 'PUT', form)))
 }
 
-export async function setPublished(session: MerchantSession, product: Pick<Product, 'id'>, published: boolean) {
+export async function setPublished(session: ReadyMerchantSession, product: Pick<Product, 'id'>, published: boolean) {
   const url = `${merchantProductsUrl}/${encodeURIComponent(product.id)}/publication`
   await checkResponse(await fetch(url, jsonWrite(session, 'PUT', { published })))
 }

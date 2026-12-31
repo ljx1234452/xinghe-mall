@@ -12,7 +12,7 @@ import AssistantMessageBody from '../order-design/AssistantMessageBody.vue'
 import * as api from './live-api'
 
 const { session, handleSessionError } = defineProps<{
-  session: api.MerchantSession
+  session: api.ReadyMerchantSession
   handleSessionError: (error: unknown) => Promise<boolean>
 }>()
 const empty = (): api.AssistantPolicy => ({ shipping: '', carrier: '', freeShipping: '', afterSales: '', faqs: [] })

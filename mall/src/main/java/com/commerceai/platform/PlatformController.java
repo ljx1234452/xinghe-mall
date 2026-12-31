@@ -41,8 +41,9 @@ public class PlatformController {
 
     @GetMapping("/shops")
     public List<Shop> shops(@RequestParam(name = "q", defaultValue = "") String query,
-                            @RequestParam(defaultValue = "all") String status) {
-        return platform.shops(query, status);
+                            @RequestParam(defaultValue = "all") String status,
+                            @RequestParam(defaultValue = "all") String approvalStatus) {
+        return platform.shops(query, status, approvalStatus);
     }
 
     @GetMapping("/shops/{id}")
@@ -64,6 +65,16 @@ public class PlatformController {
     @PutMapping("/shops/{id}/status")
     public Shop changeShopStatus(@PathVariable String id, @RequestBody ShopStatus request, Principal operator) {
         return platform.changeShopStatus(id, request.status(), request.reason(), operator.getName());
+    }
+
+    @PostMapping("/shops/{id}/approve")
+    public Shop approveShop(@PathVariable String id, Principal operator) {
+        return platform.approveShop(id, operator.getName());
+    }
+
+    @PostMapping("/shops/{id}/reject")
+    public Shop rejectShop(@PathVariable String id, @RequestBody RejectShop request, Principal operator) {
+        return platform.rejectShop(id, request.reason(), operator.getName());
     }
 
     @GetMapping("/accounts")
@@ -112,6 +123,8 @@ public class PlatformController {
     public record RenameShop(String name) {}
 
     public record ShopStatus(String status, String reason) {}
+
+    public record RejectShop(String reason) {}
 
     public record AccountStatus(String status) {}
 }

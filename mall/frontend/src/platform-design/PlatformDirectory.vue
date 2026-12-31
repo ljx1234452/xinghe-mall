@@ -2,11 +2,15 @@
 /**
  * A 端多模式目录列表组件（PlatformDirectory）：
  * 复用于店铺列表（`shops`）、商家账号列表（`accounts`）与顾客账号列表（`customers`）：
- * - 店铺模式顶部展示全平台启用/停用统计卡片，行内关联展示首个商家账号及快捷查看/启停按钮；
- * - 商家与顾客账号模式共用账号表格结构，支持“待改密 / 店铺已停用”状态标记、启停切换、重置密码及顾客分页浏览。
+ * - 店铺模式顶部展示全平台「全部 / 待审核 / 已启用 / 已停用」统计卡片（待审核与已驳回不误计入已停用），
+ *   支持按审核状态与营业状态组合筛选，操作列严格按 `approvalStatus` 分流（pending: 查看/通过/驳回；approved: 查看/停用或恢复；rejected: 仅查看）；
+ * - 商家账号模式对未开店账号（`shopId === null`）执行空值守卫，展示“未开店”标记。
  */
 import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
-import { formatDate, type CustomerAccount, type DemoData, type MerchantAccount, type Shop, type Status, type StatusFilter } from './model'
+import {
+  formatDate,
+  type ApprovalFilter, type CustomerAccount, type DemoData, type MerchantAccount, type Shop, type Status, type StatusFilter,
+} from './model'
 import type { CustomerPage, DirectoryMode, DirectoryQuery } from './platform-api'
 
 const props = defineProps<{
@@ -25,6 +29,8 @@ const emit = defineEmits<{
   'open-shop': []
   'shop-detail': [shop: Shop]
   'shop-status': [shop: Shop]
+  'approve-shop': [shop: Shop]
+  'reject-shop': [shop: Shop]
   'account-status': [account: MerchantAccount | CustomerAccount]
   'reset-password': [account: MerchantAccount | CustomerAccount]
   'change-customer-page': [direction: -1 | 1]
@@ -37,7 +43,9 @@ watch([() => props.mode, () => props.query.q], () => { searchText.value = props.
 const searchInput = useTemplateRef<HTMLInputElement>('searchInput')
 const isShopList = computed(() => props.mode === 'shops')
 const isCustomerList = computed(() => props.mode === 'customers')
-const searched = computed(() => props.query.q !== '' || props.query.status !== 'all')
+const approvalFilter = computed<ApprovalFilter>(() => props.query.approvalStatus ?? 'all')
+const searched = computed(() => props.query.q !== '' || props.query.status !== 'all'
+  || (isShopList.value && approvalFilter.value !== 'all'))
 const hasFilters = computed(() => searchText.value !== '' || searched.value)
 const titles = { shops: '店铺管理', accounts: '商家账号', customers: '顾客管理' }
 const searchLabels = { shops: '搜索店铺名称或编号', accounts: '搜索账号或所属店铺', customers: '搜索顾客用户名或昵称' }
@@ -45,14 +53,23 @@ const title = computed(() => titles[props.mode])
 const searchLabel = computed(() => searchLabels[props.mode])
 const listLabel = computed(() => isShopList.value ? '店铺' : isCustomerList.value ? '顾客账号' : '商家账号')
 
-const accountsByShop = computed(() => new Map(props.accounts.map(account => [account.shopId, account])))
+const accountsByShop = computed(() => {
+  const map = new Map<string, MerchantAccount>()
+  for (const account of props.accounts) {
+    if (account.shopId) map.set(account.shopId, account)
+  }
+  return map
+})
 const shopsById = computed(() => new Map(props.shops.map(shop => [shop.id, shop])))
 const shopSummary = computed(() => {
-  const enabled = props.shops.filter(shop => shop.status === 'enabled').length
+  const pending = props.shops.filter(shop => shop.approvalStatus === 'pending').length
+  const enabled = props.shops.filter(shop => shop.approvalStatus === 'approved' && shop.status === 'enabled').length
+  const disabled = props.shops.filter(shop => shop.approvalStatus === 'approved' && shop.status === 'disabled').length
   return [
     { label: '全部店铺', value: props.shops.length, tone: 'all' },
+    { label: '待审核', value: pending, tone: 'pending' },
     { label: '已启用', value: enabled, tone: 'enabled' },
-    { label: '已停用', value: props.shops.length - enabled, tone: 'disabled' },
+    { label: '已停用', value: disabled, tone: 'disabled' },
   ]
 })
 
@@ -62,30 +79,46 @@ function matchesFilters(status: Status, ...values: string[]) {
     && values.some(value => value.toLocaleLowerCase().includes(q.toLocaleLowerCase()))
 }
 
-// 联调模式下优先采用后端过滤返回的 `matchingRecords`，离线原型模式下回退本地大小写不敏感匹配
+// 联调模式下优先采用后端过滤返回的 `matchingRecords`，离线原型模式下回退本地匹配（同时应用审核状态筛选）
 const shopRows = computed(() => {
-  const shops = props.matchingRecords?.shops ?? props.shops.filter(shop => matchesFilters(shop.status, shop.name, shop.id))
+  const shops = props.matchingRecords?.shops ?? props.shops.filter(shop =>
+    (approvalFilter.value === 'all' || shop.approvalStatus === approvalFilter.value)
+    && matchesFilters(shop.status, shop.name, shop.id))
   return shops.map(shop => ({ shop, account: accountsByShop.value.get(shop.id) }))
 })
 const accountRows = computed(() => {
   if (isCustomerList.value) return props.customerPage?.accounts.map(account => ({ account, shop: undefined })) ?? []
   const rows = (props.matchingRecords?.accounts ?? props.accounts)
-    .map(account => ({ account, shop: shopsById.value.get(account.shopId) }))
-  return props.matchingRecords ? rows : rows.filter(({ account, shop }) => matchesFilters(account.status, account.username, account.shopId, shop?.name ?? ''))
+    .map(account => ({ account, shop: account.shopId ? shopsById.value.get(account.shopId) : undefined }))
+  return props.matchingRecords
+    ? rows
+    : rows.filter(({ account, shop }) => matchesFilters(account.status, account.username, account.shopId ?? '', shop?.name ?? ''))
 })
 const resultCount = computed(() => isShopList.value ? shopRows.value.length : accountRows.value.length)
 
-function submitSearch(status: StatusFilter = props.query.status) {
-  emit('search', { q: searchText.value.trim(), status })
+function shopBadge(shop: Shop): { tone: string; label: string } {
+  if (shop.approvalStatus === 'pending') return { tone: 'pending', label: '待审核' }
+  if (shop.approvalStatus === 'rejected') return { tone: 'rejected', label: '已驳回' }
+  return shop.status === 'enabled' ? { tone: 'enabled', label: '启用' } : { tone: 'disabled', label: '停用' }
+}
+
+function submitSearch(status: StatusFilter = props.query.status, nextApproval: ApprovalFilter = approvalFilter.value) {
+  emit('search', isShopList.value
+    ? { q: searchText.value.trim(), status, approvalStatus: nextApproval }
+    : { q: searchText.value.trim(), status })
 }
 
 function changeStatus(event: Event) {
   submitSearch((event.target as HTMLSelectElement).value as StatusFilter)
 }
 
+function changeApprovalStatus(event: Event) {
+  submitSearch(props.query.status, (event.target as HTMLSelectElement).value as ApprovalFilter)
+}
+
 function clearSearch() {
   searchText.value = ''
-  submitSearch('all')
+  submitSearch('all', 'all')
   void nextTick(() => searchInput.value?.focus())
 }
 </script>
@@ -119,6 +152,12 @@ function clearSearch() {
             :placeholder="searchLabel"
           />
         </label>
+        <select v-if="isShopList" class="filter-status" :value="approvalFilter" aria-label="按审核状态筛选" @change="changeApprovalStatus">
+          <option value="all">全部审核状态</option>
+          <option value="pending">待审核</option>
+          <option value="approved">已通过</option>
+          <option value="rejected">已驳回</option>
+        </select>
         <select class="filter-status" :value="query.status" aria-label="按状态筛选" @change="changeStatus">
           <option value="all">全部状态</option>
           <option value="enabled">启用</option>
@@ -144,7 +183,7 @@ function clearSearch() {
       <div v-if="!resultCount" class="table-state">
         <h2>{{ isCustomerList && customerPageIndex > 0 ? '本页暂无账号' : searched ? '没有匹配的结果' : '还没有' + listLabel }}</h2>
         <p v-if="searched">可调整关键词或状态后再次搜索。</p>
-        <p v-else-if="!isCustomerList || customerPageIndex === 0">{{ isCustomerList ? '顾客在 C 端注册后会显示在这里。' : '开通店铺时会同步创建首个商家账号。' }}</p>
+        <p v-else-if="!isCustomerList || customerPageIndex === 0">{{ isCustomerList ? '顾客在 C 端注册后会显示在这里。' : '开通店铺或商家提交入驻申请后会显示在这里。' }}</p>
         <button v-if="searched" type="button" class="button secondary" @click="clearSearch">清空筛选</button>
         <button v-else-if="isShopList" type="button" class="button primary" @click="emit('open-shop')">开通店铺</button>
       </div>
@@ -170,13 +209,18 @@ function clearSearch() {
                 </div>
               </th>
               <td><span class="numeric">{{ shop.id }}</span></td>
-              <td><span :class="['status-pill', shop.status]">{{ shop.status === 'enabled' ? '启用' : '停用' }}</span></td>
-              <td>{{ account?.username ?? '—' }}</td>
+              <td><span :class="['status-pill', shopBadge(shop).tone]">{{ shopBadge(shop).label }}</span></td>
+              <td>{{ shop.merchantUsername ?? account?.username ?? '—' }}</td>
               <td><time class="numeric" :datetime="shop.createdAt">{{ formatDate(shop.createdAt) }}</time></td>
               <td>
                 <div class="table-actions">
                   <button type="button" class="text-button" :aria-label="`查看 ${shop.name}`" @click="emit('shop-detail', shop)">查看</button>
+                  <template v-if="shop.approvalStatus === 'pending'">
+                    <button type="button" class="text-button" :aria-label="`通过 ${shop.name}`" @click="emit('approve-shop', shop)">通过</button>
+                    <button type="button" class="text-button danger-text" :aria-label="`驳回 ${shop.name}`" @click="emit('reject-shop', shop)">驳回</button>
+                  </template>
                   <button
+                    v-else-if="shop.approvalStatus === 'approved'"
                     type="button"
                     class="text-button"
                     :class="{ 'danger-text': shop.status === 'enabled' }"
@@ -214,9 +258,12 @@ function clearSearch() {
                 <span v-if="'nickname' in account">{{ account.nickname }}</span>
                 <template v-else-if="shop">
                   <button type="button" class="text-button" @click="emit('shop-detail', shop)">{{ shop.name }}</button>
-                  <small v-if="shop.status === 'disabled'" class="entity-note">店铺已停用</small>
+                  <small v-if="shop.approvalStatus === 'pending'" class="entity-note">待审核</small>
+                  <small v-else-if="shop.approvalStatus === 'rejected'" class="entity-note">已驳回</small>
+                  <small v-else-if="shop.status === 'disabled'" class="entity-note">店铺已停用</small>
                 </template>
-                <span v-else>{{ account.shopId }}</span>
+                <span v-else-if="account.shopId">{{ account.shopId }}</span>
+                <span v-else class="entity-note">未开店</span>
               </td>
               <td><span :class="['status-pill', account.status]">{{ account.status === 'enabled' ? '启用' : '停用' }}</span></td>
               <td v-if="'createdAt' in account"><time class="numeric" :datetime="account.createdAt">{{ formatDate(account.createdAt) }}</time></td>
@@ -249,4 +296,3 @@ function clearSearch() {
     </nav>
   </section>
 </template>
-

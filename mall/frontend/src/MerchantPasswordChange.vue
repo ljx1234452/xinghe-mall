@@ -79,7 +79,7 @@ async function submit(event: SubmitEvent) {
   <component :is="dialog ? 'dialog' : 'section'" ref="panel" :class="{ 'password-dialog': dialog }"
     aria-labelledby="change-password-title" aria-describedby="change-password-description" @cancel="handleCancel" @close="handleClose">
     <component :is="dialog ? 'h2' : 'h1'" id="change-password-title">{{ dialog ? '修改密码' : '修改临时密码' }}</component>
-    <p id="change-password-description" class="password-description">为 {{ session.shopName }} 设置新密码后，请使用新密码重新登录。</p>
+    <p id="change-password-description" class="password-description">为 {{ session.shopName || session.username }} 设置新密码后，请使用新密码重新登录。</p>
     <form ref="passwordForm" class="password-form" :aria-busy="busy" @submit.prevent="submit">
       <label v-if="dialog">当前密码<input ref="firstInput" type="password" name="currentPassword" autocomplete="current-password" required autofocus :disabled="busy" /></label>
       <label>新密码<input :ref="dialog ? undefined : 'firstInput'" type="password" name="password" autocomplete="new-password" required :disabled="busy" /></label>

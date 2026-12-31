@@ -3,7 +3,7 @@
  * 覆盖顾客认证、地址簿、购物车、订单生命周期、售后工单、人工客服会话及智能客服流式问答（SSE POST）。
  */
 import type { ActionDraftCard, AssistantConversation, AssistantShopStatus, AssistantMessage, AssistantPage, AssistantSend, AssistantThread, AssistantTransfer } from './assistant'
-import { loginBlockMessage, postSessionForm, submitLogin, type MerchantSession, type SessionCsrf } from '../product-api'
+import { loginBlockMessage, postSessionForm, submitLogin, type MerchantSession, type ReadyMerchantSession, type SessionCsrf } from '../product-api'
 import type { Address, CartAdd, CartItem, CartSelection, CheckoutRequest, OrderAction, OrderView, Role, SavedAddress } from './model'
 import type { AfterSaleAction, AfterSaleApplication, AfterSaleTicket } from './after-sales'
 import type { SentSupportMessage, SupportPage, SupportRecipient, SupportSend, SupportThread } from './support'
@@ -29,8 +29,8 @@ async function json<T>(path: string, init?: RequestInit): Promise<T> {
   return (await checked(await fetch(path, { cache: 'no-store', ...init }))).json()
 }
 
-// 构造带 CSRF 令牌及可选商家租户断言头（X-Expected-Tenant，防止多店铺切换串租户）的写请求配置
-function write(session: SessionCsrf, body: object, tenant?: string): RequestInit {
+// 构造带 CSRF 令牌及可选商家租户断言头（X-Expected-Tenant，仅在非空时发送，防止多店铺切换串租户）的写请求配置
+function write(session: SessionCsrf, body: object, tenant?: string | null): RequestInit {
   return {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', [session.csrfHeader]: session.csrfToken, ...(tenant ? { 'X-Expected-Tenant': tenant } : {}) },
@@ -99,21 +99,22 @@ export async function removeCartItem(session: CustomerSession, id: string) {
 export async function placeCart(session: CustomerSession, requestId: string, shopId: string, delivery: Address, items: CartSelection[]) {
   return display(await json<OrderData>(`${cartPath}/checkout`, write(session, { requestId, shopId, delivery, items })))
 }
-const merchantHeaders = (merchant?: MerchantSession): RequestInit => merchant ? { headers: { 'X-Expected-Tenant': merchant.tenantId } } : {}
+const merchantHeaders = (merchant?: MerchantSession): RequestInit =>
+  merchant?.tenantId ? { headers: { 'X-Expected-Tenant': merchant.tenantId } } : {}
 
 // ==================== 售后工单接口（顾客端申请 & 商家端受理/裁决） ====================
 const afterSalesPath = '/api/merchant/after-sales'
 export const listCustomerAfterSales = (order: string) => json<AfterSaleTicket[]>(`${path('customer', order)}/after-sales`)
 export const createAfterSale = (session: CustomerSession, order: string, input: AfterSaleApplication) =>
   json<AfterSaleTicket>(`${path('customer', order)}/after-sales`, write(session, input))
-export const listMerchantAfterSales = (session: MerchantSession) => json<AfterSaleTicket[]>(afterSalesPath, merchantHeaders(session))
-export const loadMerchantAfterSale = (session: MerchantSession, id: string) =>
+export const listMerchantAfterSales = (session: ReadyMerchantSession) => json<AfterSaleTicket[]>(afterSalesPath, merchantHeaders(session))
+export const loadMerchantAfterSale = (session: ReadyMerchantSession, id: string) =>
   json<AfterSaleTicket>(`${afterSalesPath}/${encodeURIComponent(id)}`, merchantHeaders(session))
-export const updateAfterSale = (session: MerchantSession, id: string, action: AfterSaleAction) =>
+export const updateAfterSale = (session: ReadyMerchantSession, id: string, action: AfterSaleAction) =>
   json<AfterSaleTicket>(`${afterSalesPath}/${encodeURIComponent(id)}`, write(session, action, session.tenantId))
 
 // ==================== 人工客服会话与消息接口 ====================
-type SupportSession = SessionCsrf & { tenantId?: string }
+type SupportSession = SessionCsrf & { tenantId?: string | null }
 const supportPath = (role: Role) => `/api/${role}/support`
 function supportRead(session: SupportSession): RequestInit {
   return session.tenantId ? { headers: { 'X-Expected-Tenant': session.tenantId } } : {}
@@ -149,10 +150,10 @@ export async function deleteSupportThread(role: Role, session: SupportSession, i
 }
 
 // ==================== 订单查询与状态流转接口 ====================
-export async function listOrders(role: Role, merchant?: MerchantSession) {
+export async function listOrders(role: Role, merchant?: ReadyMerchantSession) {
   return (await json<OrderData[]>(path(role), merchantHeaders(merchant))).map(display)
 }
-export async function loadOrder(role: Role, number: string, merchant?: MerchantSession) {
+export async function loadOrder(role: Role, number: string, merchant?: ReadyMerchantSession) {
   return display(await json<OrderData>(path(role, number), merchantHeaders(merchant)))
 }
 export async function place(session: CustomerSession, productId: string, input: CheckoutRequest) {

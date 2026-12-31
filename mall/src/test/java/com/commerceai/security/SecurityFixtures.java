@@ -19,6 +19,13 @@ public final class SecurityFixtures {
         when(accounts.findAccess(access.username())).thenReturn(Optional.of(access));
     }
 
+    public static void stubCredentials(AccountCredentialsRepository accounts,
+                                       AccountCredentialsRepository.Access access, String passwordHash) {
+        when(accounts.findCredentials(access.username()))
+                .thenReturn(Optional.of(new AccountCredentialsRepository.Credentials(access, passwordHash)));
+        when(accounts.findAccess(access.username())).thenReturn(Optional.of(access));
+    }
+
     private static AccountCredentialsRepository.Access access(String tenantId) {
         String shopName = switch (tenantId) {
             case "a" -> "青屿文具";

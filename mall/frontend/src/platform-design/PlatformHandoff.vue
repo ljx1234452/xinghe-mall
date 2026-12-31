@@ -11,6 +11,8 @@ import { shopDetailHref, type PreviewKind } from './navigation'
 const { kind, shop, account } = defineProps<{ kind: PreviewKind; shop: Shop; account?: MerchantAccount }>()
 const merchant = computed(() => kind === 'merchant-preview')
 const availability = computed(() => {
+  if (shop.approvalStatus === 'pending') return merchant.value ? '店铺申请审核中，登录后仅显示入驻进度页' : '店铺尚未通过审核，C 端不可见'
+  if (shop.approvalStatus === 'rejected') return merchant.value ? '店铺申请已被驳回，登录后可查看原因并重提' : '店铺申请已被驳回，C 端不可见'
   if (shop.status === 'disabled') return merchant.value ? '店铺已停用，暂时无法登录' : '店铺暂不可用'
   if (!merchant.value) return '店铺可访问'
   if (account?.status !== 'enabled') return '账号已停用，暂时无法登录'

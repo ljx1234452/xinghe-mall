@@ -42,6 +42,7 @@ public class SupportStreamAccess {
                         && merchant.username().equals(principal.getUsername())
                         && merchants.findAccess(merchant.username())
                         .filter(principal::matches).filter(merchant::matches)
+                        .filter(AccountCredentialsRepository.Access::canAccessShopOperations)
                         .filter(access -> !access.mustChangePassword()).isPresent());
     }
 

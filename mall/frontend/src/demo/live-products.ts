@@ -1,6 +1,6 @@
 import {
   createProduct, getMerchantSession, getPublicShops, getShopCatalog, getShopProduct,
-  listMerchantProducts, setPublished, updateProduct, type MerchantSession, type Product,
+  listMerchantProducts, setPublished, updateProduct, type Product, type ReadyMerchantSession,
 } from '../product-api'
 import type { DemoProduct, DemoProductInput } from './demo-products'
 
@@ -27,15 +27,15 @@ export async function loadLiveProducts(): Promise<DemoProduct[]> {
   return (await listMerchantProducts()).map(normalizeProduct)
 }
 
-export async function createLiveProduct(session: MerchantSession, input: DemoProductInput): Promise<DemoProduct> {
+export async function createLiveProduct(session: ReadyMerchantSession, input: DemoProductInput): Promise<DemoProduct> {
   return normalizeProduct(await createProduct(session, toProductForm(input)))
 }
 
-export async function updateLiveProduct(session: MerchantSession, id: string, input: DemoProductInput): Promise<DemoProduct> {
+export async function updateLiveProduct(session: ReadyMerchantSession, id: string, input: DemoProductInput): Promise<DemoProduct> {
   return normalizeProduct(await updateProduct(session, id, toProductForm(input)))
 }
 
-export async function setLiveProductPublished(session: MerchantSession, id: string, published: boolean): Promise<void> {
+export async function setLiveProductPublished(session: ReadyMerchantSession, id: string, published: boolean): Promise<void> {
   await setPublished(session, { id }, published)
 }
 

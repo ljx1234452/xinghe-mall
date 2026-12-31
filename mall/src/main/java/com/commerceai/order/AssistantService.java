@@ -538,7 +538,7 @@ class AssistantService {
         return jdbc.query("""
                 SELECT s.id, s.name, s.enabled, s.enabled AND COALESCE(settings.enabled, TRUE)
                 FROM platform_shop s LEFT JOIN shop_assistant_settings settings ON settings.shop_id = s.id
-                WHERE s.id = ?
+                WHERE s.id = ? AND s.approval_status = 'approved'
                 """, (row, index) -> new ShopStatus(row.getString(1), row.getString(2), row.getBoolean(3), row.getBoolean(4)), shop)
                 .stream().findFirst().orElseThrow(() -> error(HttpStatus.NOT_FOUND, "店铺暂不可用。"));
     }
@@ -609,7 +609,7 @@ class AssistantService {
     private String handoffQuestion(ThreadView thread, String shop, String automaticRequest, String selectedOrder,
                                    List<OrderService.Order> owned) {
         Map<String, String> shopNames = new HashMap<>();
-        jdbc.query("SELECT id, name FROM platform_shop", rows -> {
+        jdbc.query("SELECT id, name FROM platform_shop WHERE approval_status = 'approved'", rows -> {
             shopNames.put(rows.getString(1), compact(rows.getString(2)));
         });
         var candidate = jdbc.query("""

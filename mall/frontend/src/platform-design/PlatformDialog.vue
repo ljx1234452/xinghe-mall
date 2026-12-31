@@ -2,7 +2,7 @@
 import type { CustomerAccount, MerchantAccount, Shop } from './model'
 
 export type PlatformAction = { kind: 'open' }
-  | { kind: 'rename' | 'shop-status'; shop: Shop }
+  | { kind: 'rename' | 'shop-status' | 'approve' | 'reject'; shop: Shop }
   | { kind: 'account-status' | 'reset'; account: MerchantAccount | CustomerAccount }
 </script>
 
@@ -68,6 +68,8 @@ const title = computed(() => {
   switch (action.kind) {
     case 'open': return '开通店铺'
     case 'rename': return '修改店名'
+    case 'approve': return '通过店铺审核'
+    case 'reject': return '驳回店铺申请'
     case 'shop-status': return `${confirmDisable.value ? '确认' : ''}${verb.value}店铺`
     case 'account-status': return verb.value + accountLabel.value
     case 'reset': return customerAction.value ? '重置顾客密码' : '重置初始密码'
@@ -78,12 +80,15 @@ const submitLabel = computed(() => {
   switch (action.kind) {
     case 'open': return '确认开通'
     case 'rename': return '保存店名'
+    case 'approve': return '确认通过'
+    case 'reject': return '确认驳回'
     case 'shop-status': return disabling.value && !confirmDisable.value ? '继续' : `确认${verb.value}`
     case 'account-status': return `确认${verb.value}`
     case 'reset': return '确认重置'
   }
 })
-const dangerous = computed(() => action.kind === 'reset' || (action.kind === 'account-status' && disabling.value)
+const dangerous = computed(() => action.kind === 'reset' || action.kind === 'reject'
+  || (action.kind === 'account-status' && disabling.value)
   || (action.kind === 'shop-status' && confirmDisable.value))
 
 onMounted(() => dialog.value?.showModal())
@@ -120,6 +125,11 @@ async function commit() {
   if (pending.value) return
   error.value = ''
   field.value = undefined
+  if (action.kind === 'reject' && !reason.value.trim()) {
+    error.value = '请填写驳回原因。'
+    dialog.value?.querySelector('textarea')?.focus()
+    return
+  }
   if (action.kind === 'shop-status' && disabling.value && !confirmDisable.value) {
     if (!reason.value.trim()) {
       error.value = '请填写停用原因。'
@@ -145,6 +155,14 @@ async function commit() {
       case 'rename':
         await writer.renameShop(action.shop.id, input.name)
         message = '店名已更新。'
+        break
+      case 'approve':
+        await writer.approveShop(action.shop.id)
+        message = `已通过${action.shop.name}的入驻审核并启用店铺。`
+        break
+      case 'reject':
+        await writer.rejectShop(action.shop.id, reason.value.trim())
+        message = `已驳回${action.shop.name}的开店申请。`
         break
       case 'shop-status':
         await writer.changeShopStatus(action.shop.id, disabling.value ? 'disabled' : 'enabled', reason.value)
@@ -249,6 +267,17 @@ async function copyPassword() {
             <input v-model="input.name" name="name" required maxlength="50" :readonly="pending" autofocus :aria-invalid="field === 'name' || undefined" :aria-describedby="field === 'name' ? 'dialog-error' : undefined" @input="clearFieldError('name')" />
           </label>
           <p class="change-note">公开编号 <code>{{ action.shop.id }}</code> 固定，原店铺链接继续可用。</p>
+        </template>
+        <template v-else-if="action.kind === 'approve'">
+          <p class="dialog-target"><strong>{{ action.shop.name }}</strong> <code>{{ action.shop.id }}</code></p>
+          <p class="impact-box info">审核通过后，该店铺将立即启用并在 C 端公开可见；商家刷新页面即可进入完整工作台，无需重新登录。</p>
+        </template>
+        <template v-else-if="action.kind === 'reject'">
+          <p class="dialog-target"><strong>{{ action.shop.name }}</strong> <code>{{ action.shop.id }}</code></p>
+          <p class="impact-box warning">驳回后店铺保持未启用且 C 端不可见。商家登录后将看到驳回原因，可修改店铺名称重新提交审核。</p>
+          <label class="field">驳回原因
+            <textarea v-model="reason" rows="3" maxlength="200" :readonly="pending" required autofocus placeholder="填写驳回原因，商家登录后可见（最多 200 字）" />
+          </label>
         </template>
         <template v-else-if="action.kind === 'shop-status'">
           <p class="dialog-target"><strong>{{ action.shop.name }}</strong> <code>{{ action.shop.id }}</code></p>

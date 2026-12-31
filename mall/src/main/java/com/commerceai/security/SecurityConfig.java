@@ -28,9 +28,11 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.Locale;
 
 import static com.commerceai.MallEntryController.MERCHANT_PAGE;
 import static com.commerceai.security.AccountAccessFilter.MERCHANT_API;
+import static com.commerceai.security.AccountAccessFilter.MERCHANT_REGISTER;
 import static com.commerceai.security.AccountAccessFilter.PLATFORM_API;
 import static com.commerceai.security.AccountAccessFilter.PLATFORM_CSRF;
 import static com.commerceai.security.AccountCredentialsRepository.Access.MERCHANT;
@@ -156,6 +158,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/mall/**", "/api/shops/**").permitAll()
                         .requestMatchers(HttpMethod.HEAD, "/api/mall/**", "/api/shops/**").permitAll()
                         .requestMatchers("/api/mall/**", "/api/shops/**").denyAll()
+                        .requestMatchers(MERCHANT_REGISTER).permitAll()
                         .requestMatchers(MERCHANT_API).hasRole(MERCHANT)
                         .anyRequest().permitAll())
                 .exceptionHandling(errors -> errors
@@ -192,12 +195,15 @@ public class SecurityConfig {
         return accountUsers(accounts, MERCHANT);
     }
 
-    /** 按指定角色构建账号加载服务，防止平台管理员与商家账号跨端混登。 */
+    /** 按指定角色构建账号加载服务，归一化登录用户名并防止平台管理员与商家账号跨端混登。 */
     private static UserDetailsService accountUsers(AccountCredentialsRepository accounts, String role) {
-        return username -> accounts.findCredentials(username)
-                .filter(account -> role.equals(account.access().role()))
-                .map(account -> new AccountPrincipal(account.access(), account.passwordHash()))
-                .orElseThrow(() -> new UsernameNotFoundException("登录账号不存在"));
+        return username -> {
+            String normalized = username == null ? "" : username.strip().toLowerCase(Locale.ROOT);
+            return accounts.findCredentials(normalized)
+                    .filter(account -> role.equals(account.access().role()))
+                    .map(account -> new AccountPrincipal(account.access(), account.passwordHash()))
+                    .orElseThrow(() -> new UsernameNotFoundException("登录账号不存在"));
+        };
     }
 
     /**
@@ -227,7 +233,7 @@ public class SecurityConfig {
     }
 
     /** 校验密码非空且字符数及 UTF-8 编码字节数均未超出 72 字节上限。 */
-    static boolean fitsPasswordEncoding(CharSequence password) {
+    public static boolean fitsPasswordEncoding(CharSequence password) {
         return password != null && password.length() <= PASSWORD_MAX_BYTES
                 && password.toString().getBytes(StandardCharsets.UTF_8).length <= PASSWORD_MAX_BYTES;
     }

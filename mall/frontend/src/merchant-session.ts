@@ -1,8 +1,10 @@
 import {
-  checkResponse, getMerchantSession, loginBlockMessage, postSessionForm, submitLogin,
+  checkResponse, getMerchantSession, loginBlockMessage, MerchantRegistrationError, postSessionForm,
+  registerMerchant, submitLogin,
   type MerchantSession, type SessionCsrf,
 } from './product-api'
 
+export { MerchantRegistrationError, registerMerchant }
 export class MerchantSignInError extends Error {}
 
 export async function signIn(username: string, password: string): Promise<MerchantSession> {
