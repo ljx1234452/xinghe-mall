@@ -40,6 +40,8 @@ function Find-Listener([int]$Port) {
 
 function Test-MallReady {
     try {
+        $homePage = Invoke-WebRequest -Uri "$mallUri/" -UseBasicParsing -TimeoutSec 3
+        if ($homePage.StatusCode -ne 200 -or $homePage.Content -notmatch '/assets/index-[^" ]+\.js') { return $false }
         $page = Invoke-WebRequest -Uri $mallPage -UseBasicParsing -TimeoutSec 3
         if ($page.StatusCode -ne 200 -or $page.Content -notmatch '/assets/live-(?!products-)[^" ]+\.js') { return $false }
         $platform = Invoke-WebRequest -Uri "$mallUri/platform.html" -UseBasicParsing -TimeoutSec 3
@@ -122,7 +124,7 @@ function Test-PackageCurrent([string]$Jar) {
     if ($updated) { return $false }
 
     $inputFiles = 'pom.xml', 'frontend/package.json', 'frontend/package-lock.json', 'frontend/vite.config.ts',
-        'frontend/tsconfig.json', 'frontend/live.html', 'frontend/platform.html', 'frontend/orders.html'
+        'frontend/tsconfig.json', 'frontend/index.html', 'frontend/live.html', 'frontend/platform.html', 'frontend/orders.html'
     foreach ($inputFile in $inputFiles) {
         if ((Get-Item -LiteralPath (Join-Path $project $inputFile)).LastWriteTimeUtc -gt $builtAt) { return $false }
     }

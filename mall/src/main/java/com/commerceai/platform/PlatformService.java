@@ -95,6 +95,7 @@ public class PlatformService {
             throw PlatformError.conflict("username", "该商家账号已存在。");
         }
         repository.recordOperation("shop_opened", shopId, operator, null);
+        events.publishEvent(new PublicCatalogChanged(shopId));
         return new OpenedShop(requireShop(shopId, false), requireMerchant(merchant, false), temporaryPassword);
     }
 
@@ -103,6 +104,7 @@ public class PlatformService {
         String shopName = validateName(name);
         requireShop(id, true);
         repository.renameShop(id, shopName);
+        events.publishEvent(new PublicCatalogChanged(id));
         return requireShop(id, false);
     }
 

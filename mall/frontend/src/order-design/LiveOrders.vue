@@ -56,8 +56,11 @@ const stage = useTemplateRef<HTMLElement>('stage')
 // 路由加载竞态计数器：每次 reload、signOut 或卸载时自增，过期请求返回后直接丢弃
 let sequence = 0
 
-const shopLink = computed(() => '/live.html' + shopHref(shop || active.value?.shopId || 'a'))
-const productLink = computed(() => productId && shop ? '/live.html' + shopHref(shop, productId) : shopLink.value)
+const shopLink = computed(() => {
+  const targetShop = shop || active.value?.shopId
+  return targetShop ? '/index.html' + shopHref(targetShop) : '/index.html#home'
+})
+const productLink = computed(() => productId && shop ? '/index.html' + shopHref(shop, productId) : shopLink.value)
 const listLink = '#orders'
 
 function explanation(cause: unknown) {
@@ -233,7 +236,7 @@ onUnmounted(() => { ++sequence; window.removeEventListener('hashchange', sync) }
 </script>
 
 <template>
-  <CustomerHeader :store-href="shopLink" customer-pages="" :messages-enabled="!!customer"
+  <CustomerHeader :store-href="shopLink" mall-base="/index.html" customer-pages="" :messages-enabled="!!customer"
     :current="route.support ? 'messages' : route.cart || route.cartShop ? 'cart' : route.addresses ? 'addresses' : route.checkout || route.adding ? 'store' : 'orders'">
     <template v-if="customer">
       <span class="customer-header-name" :title="customer.nickname">{{ customer.nickname }}</span>

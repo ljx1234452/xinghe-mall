@@ -9,7 +9,7 @@ import ProductImage from '../ProductImage.vue'
 import PriceRangeFilter from './PriceRangeFilter.vue'
 import { hasPartialStock, highestPrice, variantCount, type ListQuery, type Product, type ProductPage } from './model'
 
-const { query, result, loading, error, writingId, feedback, href, selectedIds, batchBusy } = defineProps<{
+const { query, result, loading, error, writingId, feedback, href, previewHref, previewNewWindow = false, selectedIds, batchBusy } = defineProps<{
   query: ListQuery
   result?: ProductPage
   loading: boolean
@@ -17,6 +17,8 @@ const { query, result, loading, error, writingId, feedback, href, selectedIds, b
   writingId?: string
   feedback?: { id: string; message: string }
   href: (route: 'new' | 'edit' | 'preview', id?: string) => string
+  previewHref?: (id: string) => string
+  previewNewWindow?: boolean
   selectedIds: ReadonlySet<string>
   batchBusy: boolean
 }>()
@@ -377,7 +379,13 @@ function focusList() {
                   :aria-label="`${product.published ? '下架' : '上架'} ${product.name}`"
                   @click="emit('publication', product)"
                 >{{ writingId === product.id ? '处理中…' : product.published ? '下架' : '上架' }}</button>
-                <a class="row-action" :href="href('preview', product.id)" :aria-label="`预览 ${product.name}`">预览</a>
+                <a
+                  class="row-action"
+                  :href="previewHref ? previewHref(product.id) : href('preview', product.id)"
+                  :target="previewNewWindow ? '_blank' : undefined"
+                  :rel="previewNewWindow ? 'noopener' : undefined"
+                  :aria-label="`预览 ${product.name}`"
+                >预览</a>
               </div>
               <div v-if="feedback?.id === product.id" class="row-feedback" role="alert">
                 <span>{{ feedback.message }}</span>

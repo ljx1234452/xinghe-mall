@@ -29,5 +29,5 @@ export function previewHref(kind: PreviewKind, id: string) {
 export const liveMerchantHref = '/live.html'
 
 export function liveShopHref(id: string) {
-  return `/live.html#shop/${encodeURIComponent(id)}`
+  return `/index.html#shop/${encodeURIComponent(id)}`
 }

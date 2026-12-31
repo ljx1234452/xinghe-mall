@@ -96,7 +96,7 @@ onMounted(load)
           :aria-label="'选择 ' + item.itemName + (item.variantName ? ' ' + item.variantName : '')" @change="toggle(item.id, ($event.target as HTMLInputElement).checked)" />
         <img v-if="item.image" :src="item.image" alt="" width="56" height="56" />
         <span v-else class="item-placeholder" aria-hidden="true">商品</span>
-        <div class="cart-info"><a class="text" :href="'/live.html' + shopHref(item.shopId, item.productId)">{{ item.itemName }}</a>
+        <div class="cart-info"><a class="text" :href="'/index.html' + shopHref(item.shopId, item.productId)">{{ item.itemName }}</a>
           <p v-if="item.variantName" class="subtle small">{{ item.variantName }}</p>
           <p v-if="item.unavailable" class="cart-unavailable small">{{ item.unavailable }}<template v-if="item.stock && item.stock < item.quantity"> · 可售 {{ item.stock }} 件</template></p>
           <p v-if="item.price" class="small">单价 {{ amount(item.price) }}</p>

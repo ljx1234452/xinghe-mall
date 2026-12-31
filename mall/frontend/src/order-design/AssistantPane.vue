@@ -476,7 +476,7 @@ async function deleteConversation() {
     </div>
 
     <div v-if="focusedProduct && shopId && !inlineThreadId" class="assistant-context">
-      <a :href="'/live.html' + shopHref(shopId, focusedProduct.id)">
+      <a :href="'/index.html' + shopHref(shopId, focusedProduct.id)">
         <span class="context-tag">当前商品</span>{{ focusedProduct.name }}
       </a>
       <button type="button" class="text" @click="focusedProduct = undefined">移除</button>

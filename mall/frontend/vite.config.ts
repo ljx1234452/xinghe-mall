@@ -11,8 +11,11 @@ export default defineConfig(({ command, mode }) => ({
         const [pathname, query] = (request.url ?? '').split('?', 2)
         if (pathname !== '/' || (request.method !== 'GET' && request.method !== 'HEAD')) return next()
         const shop = new URLSearchParams(query).get('shop')
-        const destination = shop && /^[a-z0-9-]{1,32}$/.test(shop) ? `/live.html#shop/${shop}` : '/live.html'
-        response.writeHead(302, { Location: destination }).end()
+        if (shop && /^[a-z0-9-]{1,32}$/.test(shop)) {
+          response.writeHead(302, { Location: `/index.html#shop/${shop}` }).end()
+          return
+        }
+        return next()
       })
     },
   }],
@@ -24,6 +27,7 @@ export default defineConfig(({ command, mode }) => ({
   build: {
     rollupOptions: {
       input: {
+        index: fileURLToPath(new URL('./index.html', import.meta.url)),
         live: fileURLToPath(new URL('./live.html', import.meta.url)),
         platform: fileURLToPath(new URL('./platform.html', import.meta.url)),
         orders: fileURLToPath(new URL('./orders.html', import.meta.url)),

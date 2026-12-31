@@ -27,7 +27,8 @@ final class MerchantProductThumbnail {
     private static final int SOURCE_BYTES = 1024 * 1024;
     private static final long SOURCE_PIXELS = 36_000_000;
     private static final int SOURCE_EDGE = 12_000;
-    private static final int THUMBNAIL_EDGE = 160;
+    static final int MERCHANT_EDGE = 160;
+    static final int PUBLIC_COVER_EDGE = 320;
 
     private MerchantProductThumbnail() {}
 
@@ -40,12 +41,17 @@ final class MerchantProductThumbnail {
     }
 
     static Optional<byte[]> png(String rawCover) {
+        return png(rawCover, MERCHANT_EDGE);
+    }
+
+    static Optional<byte[]> png(String rawCover, int maxEdge) {
+        if (maxEdge < 1) throw new IllegalArgumentException("maxEdge must be positive");
         String cover = normalizedCover(rawCover);
         if (cover.isEmpty()) return Optional.empty();
         try {
             byte[] data = coverBytes(cover);
             if (data.length > SOURCE_BYTES) return Optional.empty();
-            BufferedImage image = decode(data);
+            BufferedImage image = decode(data, maxEdge);
             if (image == null) return Optional.empty();
 
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -68,7 +74,7 @@ final class MerchantProductThumbnail {
         }
     }
 
-    private static BufferedImage decode(byte[] data) throws IOException {
+    private static BufferedImage decode(byte[] data, int maxEdge) throws IOException {
         try (var stream = new MemoryCacheImageInputStream(new ByteArrayInputStream(data))) {
             var readers = ImageIO.getImageReaders(stream);
             if (!readers.hasNext()) return null;
@@ -83,12 +89,12 @@ final class MerchantProductThumbnail {
                 }
 
                 var parameters = reader.getDefaultReadParam();
-                int sample = Math.max(1, edge / (THUMBNAIL_EDGE * 2));
+                int sample = Math.max(1, edge / (maxEdge * 2));
                 parameters.setSourceSubsampling(sample, sample, 0, 0);
                 BufferedImage source = reader.read(0, parameters);
-                if (edge <= THUMBNAIL_EDGE) return source;
+                if (edge <= maxEdge) return source;
 
-                double scale = (double) THUMBNAIL_EDGE / edge;
+                double scale = (double) maxEdge / edge;
                 int targetWidth = Math.max(1, (int) Math.round(scale * width));
                 int targetHeight = Math.max(1, (int) Math.round(scale * height));
                 BufferedImage scaled = new BufferedImage(targetWidth, targetHeight, BufferedImage.TYPE_INT_ARGB);

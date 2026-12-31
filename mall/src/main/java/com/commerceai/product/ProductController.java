@@ -6,7 +6,10 @@ import com.commerceai.security.MerchantIdentity;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -32,14 +35,18 @@ import java.util.function.Supplier;
 @RestController
 public class ProductController {
     private static final String PRODUCT_VERSION = "X-Product-Version";
+    static final String PUBLIC_COVER_CACHE_CONTROL = "public, max-age=60, must-revalidate";
     private final ProductService products;
     private final PlatformService platform;
     private final Optional<PublicCatalogCache> catalogCache;
+    private final Optional<PublicMallService> publicMall;
 
-    ProductController(ProductService products, PlatformService platform, Optional<PublicCatalogCache> catalogCache) {
+    ProductController(ProductService products, PlatformService platform,
+                      Optional<PublicCatalogCache> catalogCache, Optional<PublicMallService> publicMall) {
         this.products = products;
         this.platform = platform;
         this.catalogCache = catalogCache;
+        this.publicMall = publicMall;
     }
 
     @PostMapping("/api/merchant/products")
@@ -94,6 +101,25 @@ public class ProductController {
         PublicShop shop = platform.requirePublicShop(shopId);
         Supplier<Product> load = () -> products.getForShop(shop.id(), id);
         return catalogCache.map(cache -> cache.product(shop.id(), id, load)).orElseGet(load);
+    }
+
+    @GetMapping(value = "/api/shops/{shopId}/products/{id}/cover", produces = MediaType.IMAGE_PNG_VALUE)
+    public ResponseEntity<byte[]> shopProductCover(@PathVariable String shopId, @PathVariable String id,
+                                                   @RequestHeader(name = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) {
+        var mall = publicMall.orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                HttpStatus.NOT_FOUND, "商品封面暂不可用"));
+        var result = mall.publicCover(shopId, id, ifNoneMatch);
+        if (result.notModified()) {
+            return ResponseEntity.status(HttpStatus.NOT_MODIFIED)
+                    .header(HttpHeaders.CACHE_CONTROL, PUBLIC_COVER_CACHE_CONTROL)
+                    .header(HttpHeaders.ETAG, result.etag())
+                    .build();
+        }
+        return ResponseEntity.ok()
+                .contentType(MediaType.IMAGE_PNG)
+                .header(HttpHeaders.CACHE_CONTROL, PUBLIC_COVER_CACHE_CONTROL)
+                .header(HttpHeaders.ETAG, result.etag())
+                .body(result.png());
     }
 
     private static String tenant(HttpServletRequest http) {

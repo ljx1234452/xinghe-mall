@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -139,22 +140,29 @@ public class SecurityConfig {
                 .build();
     }
 
-    /** 优先级 3：商家端与公共资源兜底安全链，拦截 {@code /api/merchant/**} 并开放前台静态资源与公开商城目录。 */
+    /** 优先级 3：商家端与公共资源兜底安全链，保护 {@code /api/merchant/**}、只读开放 {@code /api/mall/**} 与 {@code /api/shops/**} 并开放前台静态资源。 */
     @Bean
     @Order(3)
     SecurityFilterChain merchantSecurity(HttpSecurity http, AccountCredentialsRepository accounts,
                                          PasswordEncoder passwords, UserDetailsService merchantUsers,
                                          ObjectProvider<RedisLoginAttempts> attempts) throws Exception {
+        var paths = PathPatternRequestMatcher.withDefaults();
         var limit = new LoginLimitFilter(attempts, MERCHANT_LOGIN, "merchant");
         var success = new SavedRequestAwareAuthenticationSuccessHandler();
         success.setDefaultTargetUrl(MERCHANT_PAGE);
         success.setAlwaysUseDefaultTargetUrl(true);
         return scoped(http, SessionScope.MERCHANT, accounts, passwords, merchantUsers)
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.GET, "/api/mall/**", "/api/shops/**").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/api/mall/**", "/api/shops/**").permitAll()
+                        .requestMatchers("/api/mall/**", "/api/shops/**").denyAll()
                         .requestMatchers(MERCHANT_API).hasRole(MERCHANT)
                         .anyRequest().permitAll())
-                .exceptionHandling(errors -> errors.defaultAuthenticationEntryPointFor(
-                        new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED), MERCHANT_API))
+                .exceptionHandling(errors -> errors
+                        .defaultAuthenticationEntryPointFor(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED), MERCHANT_API)
+                        .defaultAuthenticationEntryPointFor(new HttpStatusEntryPoint(HttpStatus.FORBIDDEN), paths.matcher("/api/mall/**"))
+                        .defaultAuthenticationEntryPointFor(new HttpStatusEntryPoint(HttpStatus.FORBIDDEN), paths.matcher("/api/shops/**")))
+                .requestCache(cache -> cache.disable())
                 .logout(logout -> logout.logoutSuccessUrl(MERCHANT_PAGE + "?logout"))
                 .formLogin(login -> login.loginPage(MERCHANT_PAGE)
                         .loginProcessingUrl(MERCHANT_LOGIN)

@@ -37,6 +37,7 @@ class PublicCatalogCache {
     private static final int MAX_PAYLOAD_BYTES = 1024 * 1024;
     private static final TypeReference<List<PublicCatalogProduct>> PRODUCT_LIST = new TypeReference<>() {};
     private static final TypeReference<Product> PRODUCT = new TypeReference<>() {};
+    private static final TypeReference<PublicMallService.MallHome> MALL_HOME = new TypeReference<>() {};
 
     private final StringRedisTemplate redis;
     private final JsonMapper json;
@@ -50,20 +51,25 @@ class PublicCatalogCache {
     }
 
     List<PublicCatalogProduct> list(String shop, Supplier<List<PublicCatalogProduct>> load) {
-        return get(shop, "list", PRODUCT_LIST, load);
+        return get(shopPrefix(shop), "list", PRODUCT_LIST, load);
     }
 
     Product product(String shop, String id, Supplier<Product> load) {
         if (id.length() > 36) return load.get();
-        return get(shop, "product:" + id, PRODUCT, load);
+        return get(shopPrefix(shop), "product:" + id, PRODUCT, load);
     }
 
-    private <T> T get(String shop, String resource, TypeReference<T> type, Supplier<T> load) {
+    /** 按全局世代仅缓存单份最大切片首页快照，避免不同 limit 组合导致缓存键膨胀。 */
+    PublicMallService.MallHome home(Supplier<PublicMallService.MallHome> load) {
+        return get(globalPrefix(), "home", MALL_HOME, load);
+    }
+
+    private <T> T get(String scopePrefix, String resource, TypeReference<T> type, Supplier<T> load) {
         String key = null;
         try {
-            String generation = generation(shop);
+            String generation = generation(scopePrefix);
             if (generation != null) {
-                key = shopPrefix(shop) + generation + ":" + resource;
+                key = scopePrefix + generation + ":" + resource;
                 String cached = redis.opsForValue().get(key);
                 if (cached != null) {
                     T data = json.readValue(cached, type);
@@ -88,9 +94,9 @@ class PublicCatalogCache {
         return data;
     }
 
-    /** 获取或原子初始化（{@code SETNX}）当前店铺的目录缓存世代标识。 */
-    private String generation(String shop) {
-        String key = shopPrefix(shop) + "generation";
+    /** 获取或原子初始化（{@code SETNX}）指定命名空间前缀下的目录缓存世代标识。 */
+    private String generation(String scopePrefix) {
+        String key = scopePrefix + "generation";
         var values = redis.opsForValue();
         String current = values.get(key);
         if (current != null) return current;
@@ -99,12 +105,12 @@ class PublicCatalogCache {
         return Boolean.TRUE.equals(values.setIfAbsent(key, next, GENERATION_TTL)) ? next : values.get(key);
     }
 
-    /** 在写事务成功提交后（或非事务上下文执行后）删除店铺世代指针，使该店所有旧世代缓存键立即对后续读请求不可见。 */
+    /** 在写事务成功提交后（或非事务上下文执行后）单次往返同时删除店铺与全局世代指针。 */
     @TransactionalEventListener(fallbackExecution = true)
     public void invalidate(PublicCatalogChanged change) {
         try {
             // Earlier reads can only fill the previous generation. Its entries expire on their own.
-            redis.delete(shopPrefix(change.shopId()) + "generation");
+            redis.delete(List.of(shopPrefix(change.shopId()) + "generation", globalPrefix() + "generation"));
         } catch (DataAccessException error) {
             LOG.warn("Public catalog cache invalidation failed; cached entries will expire", error);
         }
@@ -112,5 +118,9 @@ class PublicCatalogCache {
 
     private String shopPrefix(String shop) {
         return namespace + ":" + shop + ":";
+    }
+
+    private String globalPrefix() {
+        return namespace + ":global:";
     }
 }

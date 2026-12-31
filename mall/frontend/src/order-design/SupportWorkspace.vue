@@ -233,7 +233,13 @@ async function deleteConversation() {
             <div class="support-bubble">
               <AssistantMessageBody v-if="message.sender === 'agent'" :text="message.text" />
               <p v-else>{{ message.text }}</p>
-              <a v-if="message.reference && selected" class="support-reference" :href="referenceHref(message.reference, selected.shopId, role)">
+              <a
+                v-if="message.reference && selected"
+                class="support-reference"
+                :href="referenceHref(message.reference, selected.shopId, role)"
+                :target="merchant && message.reference.kind === 'product' ? '_blank' : undefined"
+                :rel="merchant && message.reference.kind === 'product' ? 'noopener' : undefined"
+              >
                 <span>{{ referenceNames[message.reference.kind] }}</span><strong>{{ message.reference.label }}</strong>
               </a>
             </div>

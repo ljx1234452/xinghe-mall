@@ -16,7 +16,7 @@ const availability = computed(() => {
   if (account?.status !== 'enabled') return '账号已停用，暂时无法登录'
   return account.mustChangePassword ? '可登录，登录后需先修改临时密码' : '可登录并管理本店商品'
 })
-const entry = computed(() => merchant.value ? '/live.html' : `/live.html#shop/${shop.id}`)
+const entry = computed(() => merchant.value ? '/live.html' : `/index.html#shop/${shop.id}`)
 </script>
 
 <template>

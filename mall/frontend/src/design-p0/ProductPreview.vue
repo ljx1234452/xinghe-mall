@@ -13,7 +13,8 @@ import { cartHref, clearPendingCart, readPendingCart, resumeCartAfterLogin, save
 import { shopAssistantHref } from '../order-design/support'
 
 const {
-  product, shopName, merchant, listHref, editHref, publicHref, shareHref, purchaseShop,
+  product, shopName, merchant, listHref, editHref, publicHref, publicNewWindow = false,
+  shareHref, purchaseShop, previewMode = false, homeHref, shopsHref,
 } = defineProps<{
   product: Product
   shopName: string
@@ -21,8 +22,12 @@ const {
   listHref: string
   editHref?: string
   publicHref?: string
+  publicNewWindow?: boolean
   shareHref?: string
   purchaseShop?: string
+  previewMode?: boolean
+  homeHref?: string
+  shopsHref?: string
 }>()
 
 const selectedVariant = shallowRef<string>()
@@ -74,10 +79,11 @@ const visibilityMessage = computed(() => product.published
   ? '此商品已上架，顾客可以查看公开详情。'
   : '此商品未上架，仅有权限的本店商家可预览。')
 
-// 切换商品或从登录页回跳时，恢复暂存的待加购款式/数量与加购成功提示
-watch(() => [purchaseShop, product.id] as const, () => {
-  const notice = purchaseShop ? takeCartNotice(purchaseShop, product.id) : undefined
-  const restored = notice ?? (purchaseShop ? readPendingCart(purchaseShop, product.id) : undefined)
+// 切换商品或从登录页回跳时，恢复暂存的待加购款式/数量与加购成功提示（预览模式下跳过 sessionStorage 读写）
+watch(() => [purchaseShop, product.id, previewMode] as const, () => {
+  const activePurchaseShop = previewMode ? undefined : purchaseShop
+  const notice = activePurchaseShop ? takeCartNotice(activePurchaseShop, product.id) : undefined
+  const restored = notice ?? (activePurchaseShop ? readPendingCart(activePurchaseShop, product.id) : undefined)
   selectedVariant.value = restored?.variantId ?? undefined
   quantity.value = restored?.quantity ?? 1
   added.value = !!notice
@@ -153,11 +159,28 @@ async function copyLink() {
       </div>
       <div class="toolbar-actions">
         <a v-if="editHref" :href="editHref" class="button secondary">编辑商品</a>
-        <a v-if="product.published && publicHref" :href="publicHref" class="button primary">查看店铺详情</a>
+        <a
+          v-if="product.published && publicHref"
+          :href="publicHref"
+          :target="publicNewWindow ? '_blank' : undefined"
+          :rel="publicNewWindow ? 'noopener' : undefined"
+          class="button primary"
+        >查看店铺详情</a>
       </div>
     </header>
 
-    <a v-else class="preview-back public-back" :href="listHref">返回店铺</a>
+    <template v-else>
+      <nav v-if="!previewMode && (homeHref || shopsHref)" class="detail-breadcrumb" aria-label="当前位置">
+        <a v-if="homeHref" :href="homeHref">商城首页</a>
+        <template v-if="homeHref && shopsHref"><span aria-hidden="true">/</span></template>
+        <a v-if="shopsHref" :href="shopsHref">全部店铺</a>
+        <span aria-hidden="true">/</span>
+        <a :href="listHref">{{ shopName }}</a>
+        <span aria-hidden="true">/</span>
+        <strong>{{ product.name }}</strong>
+      </nav>
+      <a class="preview-back public-back" :href="listHref">返回店铺</a>
+    </template>
 
     <div v-if="merchant" class="visibility-bar">
       <span class="preview-status" :class="{ 'preview-status-live': product.published }">
@@ -216,22 +239,33 @@ async function copyLink() {
         </section>
 
         <div v-if="!merchant" class="detail-actions">
-          <label v-if="purchaseShop && activeStock" class="detail-quantity">数量
+          <label v-if="!previewMode && purchaseShop && activeStock" class="detail-quantity">数量
             <input v-model.number="quantity" type="number" min="1" :max="activeStock" :disabled="adding" />
           </label>
           <div class="action-buttons">
-            <a v-if="purchaseHref" class="button primary" :href="purchaseHref">立即购买</a>
-            <button v-else-if="purchaseShop" type="button" class="button secondary" disabled>{{ activeStock ? '核对数量' : '暂时缺货' }}</button>
-            <button v-if="purchaseShop" type="button" class="button secondary" :disabled="adding || !canBuy" @click="confirmCartSelection">加入购物车</button>
-            <button v-if="shareHref" type="button" class="button secondary" @click="copyLink">
-              {{ shareState === 'copied' ? '已复制商品链接' : '复制商品链接' }}
-            </button>
-            <a class="button secondary" :href="listHref">返回店铺</a>
-            <a v-if="purchaseShop" class="button secondary" :href="shopAssistantHref(purchaseShop, 'product', product.id)">联系商家</a>
+            <template v-if="previewMode">
+              <button type="button" class="button primary" disabled title="商家预览模式下不可下单">立即购买</button>
+              <button type="button" class="button secondary" disabled title="商家预览模式下不可加入购物车">加入购物车</button>
+              <button v-if="product.published && shareHref" type="button" class="button secondary" @click="copyLink">
+                {{ shareState === 'copied' ? '已复制商品链接' : '复制商品链接' }}
+              </button>
+              <a class="button secondary" :href="listHref">返回店铺</a>
+              <button type="button" class="button secondary" disabled title="商家预览模式下不可联系商家">联系商家</button>
+            </template>
+            <template v-else>
+              <a v-if="purchaseHref" class="button primary" :href="purchaseHref">立即购买</a>
+              <button v-else-if="purchaseShop" type="button" class="button secondary" disabled>{{ activeStock ? '核对数量' : '暂时缺货' }}</button>
+              <button v-if="purchaseShop" type="button" class="button secondary" :disabled="adding || !canBuy" @click="confirmCartSelection">加入购物车</button>
+              <button v-if="shareHref" type="button" class="button secondary" @click="copyLink">
+                {{ shareState === 'copied' ? '已复制商品链接' : '复制商品链接' }}
+              </button>
+              <a class="button secondary" :href="listHref">返回店铺</a>
+              <a v-if="purchaseShop" class="button secondary" :href="shopAssistantHref(purchaseShop, 'product', product.id)">联系商家</a>
+            </template>
           </div>
-          <p v-if="added" class="cart-notice" role="status">已加入购物车。 <a class="preview-back" :href="cartHref(purchaseShop)">查看购物车</a></p>
+          <p v-if="!previewMode && added" class="cart-notice" role="status">已加入购物车。 <a class="preview-back" :href="cartHref(purchaseShop)">查看购物车</a></p>
           <p v-if="shareState === 'copied'" class="visually-hidden" role="status">商品链接已复制。</p>
-          <label v-if="shareState === 'manual' && shareHref" class="share-fallback">
+          <label v-if="shareState === 'manual' && shareHref && (!previewMode || product.published)" class="share-fallback">
             <span>长按或使用复制快捷键复制商品链接</span>
             <input
               ref="shareInput"
@@ -245,7 +279,7 @@ async function copyLink() {
         </div>
       </div>
     </article>
-    <dialog v-if="purchaseShop" ref="cartDialog" class="cart-confirmation" aria-labelledby="cart-confirm-title" @cancel="adding && $event.preventDefault()">
+    <dialog v-if="!previewMode && purchaseShop" ref="cartDialog" class="cart-confirmation" aria-labelledby="cart-confirm-title" @cancel="adding && $event.preventDefault()">
       <h2 id="cart-confirm-title">确认加入购物车</h2>
       <div v-if="cartDraft" class="cart-selection">
         <div class="cart-selection-image">
@@ -304,6 +338,18 @@ async function copyLink() {
   content: '';
 }
 .preview-back:hover { text-decoration: underline; text-underline-offset: .22em; }
+.detail-breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.detail-breadcrumb a { color: var(--blue); text-decoration: none; }
+.detail-breadcrumb a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.detail-breadcrumb strong { color: var(--ink); font-weight: 650; overflow-wrap: anywhere; }
 .public-back { margin-bottom: .7rem; }
 .toolbar-actions { display: flex; flex-wrap: wrap; gap: .5rem; padding-bottom: .15rem; }
 

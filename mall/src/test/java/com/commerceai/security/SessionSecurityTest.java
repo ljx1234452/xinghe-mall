@@ -32,8 +32,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -65,11 +68,44 @@ class SessionSecurityTest {
     private AccountCredentialsRepository accounts;
 
     @Test
-    void legacyEntryRedirectsToTheCurrentMerchantAndShopPages() throws Exception {
-        mvc.perform(get("/")).andExpect(redirectedUrl("/live.html"));
-        mvc.perform(get("/index.html")).andExpect(redirectedUrl("/live.html"));
+    void rootEntryForwardsToIndependentMallAndLegacyShopRedirectsSafely() throws Exception {
+        var root = mvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andExpect(forwardedUrl("/index.html"))
+                .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
+                .andReturn();
+        assertNull(root.getRequest().getSession(false));
+
+        var preview = mvc.perform(get("/").param("preview", "merchant"))
+                .andExpect(status().isOk())
+                .andExpect(forwardedUrl("/index.html"))
+                .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
+                .andReturn();
+        assertNull(preview.getRequest().getSession(false));
+
+        mvc.perform(get("/").param("shop", "a")).andExpect(redirectedUrl("/index.html#shop/a"));
+        mvc.perform(get("/").param("shop", "https://evil.example")).andExpect(forwardedUrl("/index.html"));
+        mvc.perform(get("/").param("shop", "../admin")).andExpect(forwardedUrl("/index.html"));
         mvc.perform(get("/login")).andExpect(redirectedUrl("/live.html"));
-        mvc.perform(get("/").param("shop", "a")).andExpect(redirectedUrl("/live.html#shop/a"));
+        mvc.perform(get("/logout")).andExpect(redirectedUrl("/live.html"));
+    }
+
+    @Test
+    void nonReadMethodsOnPublicMallAndShopPathsAreDeniedAndCustomerBoundaryStaysProtected() throws Exception {
+        mvc.perform(post("/api/mall/home")).andExpect(status().isForbidden());
+        mvc.perform(post("/api/mall/home").with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(put("/api/mall/shops").with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/mall/products/search").with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(post("/api/shops/a/products")).andExpect(status().isForbidden());
+        mvc.perform(post("/api/shops/a/products").with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/shops/a/products/p1/cover").with(csrf())).andExpect(status().isForbidden());
+
+        mvc.perform(get("/api/customer/orders")).andExpect(status().isUnauthorized());
+
+        stubCredentials(merchant(true, true, false, 0, 0), passwords.encode(NEW_PASSWORD));
+        var merchantSession = login(MERCHANT_NAME, NEW_PASSWORD);
+        mvc.perform(post("/api/mall/home").session(merchantSession).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(post("/api/shops/a/products").session(merchantSession).with(csrf())).andExpect(status().isForbidden());
     }
 
     @Test

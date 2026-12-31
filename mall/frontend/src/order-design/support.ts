@@ -50,11 +50,11 @@ export function supportEntry(params: URLSearchParams): SupportEntry | undefined 
 // 根据查看者角色（商家工作台 vs 顾客端）生成消息中关联卡片（商品 / 售后工单 / 订单）的跳转地址
 export function referenceHref(reference: MessageReference, shopId: string, viewer: Role) {
   if (viewer === 'merchant') {
-    if (reference.kind === 'product') return `#products/${encodeURIComponent(reference.id)}/preview`
+    if (reference.kind === 'product') return `/index.html?preview=merchant${shopHref(shopId, reference.id)}`
     if (reference.kind === 'after-sale') return afterSalesHref(reference.id)
     return ordersHref(reference.id)
   }
-  if (reference.kind === 'product') return '/live.html' + shopHref(shopId, reference.id)
+  if (reference.kind === 'product') return '/index.html' + shopHref(shopId, reference.id)
   if (reference.kind === 'after-sale' && reference.orderNumber) {
     return `/orders.html?ticket=${encodeURIComponent(reference.id)}` + ordersHref(reference.orderNumber)
   }

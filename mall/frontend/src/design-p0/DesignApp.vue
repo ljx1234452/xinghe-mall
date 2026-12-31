@@ -76,7 +76,6 @@ const publicDirectory = shallowRef<api.PublicShopSummary[]>()
 const currentPublicShop = computed(() => publicDirectory.value?.find(store => store.id === publicShop.value))
 const publicFilters = computed(() => readShopFilters(hash.value))
 const missingShop = shallowRef(false)
-const merchantReturnHref = shallowRef('')
 const catalogPositions = new Map<string, { href: string; top: number }>()
 let scrollOnReturn: { href: string; top: number } | undefined
 const listResult = shallowRef<ProductPage>()
@@ -105,7 +104,7 @@ const batchResult = shallowRef<{
 }>()
 const batchRetryAvailable = computed(() => batchResult.value?.mode === 'selected'
   && batchResult.value.failures.some(failure => selectedIds.value.has(failure.id)))
-const notice = shallowRef<{ text: string; href?: string; link?: string; reset?: boolean; queued?: boolean }>()
+const notice = shallowRef<{ text: string; href?: string; link?: string; external?: boolean; reset?: boolean; queued?: boolean }>()
 const scenarioOpen = shallowRef(false)
 const scenarioMenu = shallowRef<HTMLElement>()
 const scenarioToggle = shallowRef<HTMLButtonElement>()
@@ -137,6 +136,18 @@ function productHref(kind: ProductRoute, id?: string) {
 
 function publicHref(shop: string, id?: string) {
   return shopHref(shop, id)
+}
+
+function merchantPreviewShopHref(shop: string) {
+  return live ? `/index.html?preview=merchant${shopHref(shop)}` : shopHref(shop)
+}
+
+function merchantPreviewProductHref(shop: string, id: string) {
+  return live ? `/index.html?preview=merchant${shopHref(shop, id)}` : productHref('preview', id)
+}
+
+function livePublicProductHref(shop: string, id: string) {
+  return live ? `/index.html${shopHref(shop, id)}` : shopHref(shop, id)
 }
 
 function publicDetailHref(id: string) {
@@ -174,8 +185,6 @@ function preparePageChange(target: string) {
   }
   const position = next.kind === 'shop' && !next.id ? catalogPositions.get(next.shop) : undefined
   scrollOnReturn = position?.href === target ? position : undefined
-  if (current.kind !== 'shop' && next.kind === 'shop') merchantReturnHref.value = hash.value
-  if (next.kind !== 'shop') merchantReturnHref.value = ''
 }
 
 function clearEditor() {
@@ -235,6 +244,10 @@ function onLinkClick(event: MouseEvent) {
 
 function onHashChange() {
   const requested = window.location.hash || '#products'
+  if (live && /^#shop(?:\/|$)/.test(requested)) {
+    window.location.replace('/index.html' + requested)
+    return
+  }
   if (requested === hash.value) return
   if (passwordDialogOpen.value || !canLeave()) {
     window.history.replaceState(null, '', hash.value)
@@ -560,7 +573,13 @@ async function save(input: ProductInput) {
 
   const visibilityChanged = saved.published !== existing?.published
   notice.value = !existing && !saved.published
-    ? { text: '草稿已保存。', href: productHref('preview', saved.id), link: '商家预览', reset: !matchesQuery(saved, query.value) }
+    ? {
+        text: '草稿已保存。',
+        href: merchantPreviewProductHref(shop, saved.id),
+        link: '商家预览',
+        external: live,
+        reset: !matchesQuery(saved, query.value),
+      }
     : { text: visibilityChanged && saved.published ? '商品已保存并上架。' : '商品修改已保存。', reset: !matchesQuery(saved, query.value) }
   editorDirty.value = false
   pendingImage.value = false
@@ -847,7 +866,12 @@ onUnmounted(() => {
         <a v-if="live" href="#assistant" :aria-current="assistantSection ? 'page' : undefined">
           <MerchantNavIcon name="assistant" /><span>智能客服</span>
         </a>
-        <a :href="publicHref(session)" aria-label="预览 C 端店铺">
+        <a
+          :href="merchantPreviewShopHref(session)"
+          :target="live ? '_blank' : undefined"
+          :rel="live ? 'noopener' : undefined"
+          aria-label="预览 C 端店铺"
+        >
           <MerchantNavIcon name="storefront" />
           <span class="preview-link-full">预览 C 端店铺</span>
           <span class="preview-link-short" aria-hidden="true">预览店铺</span>
@@ -914,13 +938,18 @@ onUnmounted(() => {
 
       <CustomerHeader v-else :store-href="currentPublicShop ? returnToShop : shopHref(publicDirectory?.[0]?.id ?? 'a')"
         :customer-pages="live ? customerPages : undefined" current="store">
-        <a v-if="session && merchantReturnHref" :href="merchantReturnHref">返回商家工作台</a>
+        <a v-if="session && !live" :href="listHref">返回商家工作台</a>
       </CustomerHeader>
 
       <main ref="mainRegion" class="workspace" :class="{ 'customer-page': isPublic }" tabindex="-1">
         <div v-if="notice && session && !isPublic" class="notice" role="status">
           <span>{{ notice.text }}</span>
-          <a v-if="notice.href" :href="notice.href">{{ notice.link }}</a>
+          <a
+            v-if="notice.href"
+            :href="notice.href"
+            :target="notice.external ? '_blank' : undefined"
+            :rel="notice.external ? 'noopener' : undefined"
+          >{{ notice.link }}</a>
           <button v-if="notice.reset" type="button" @click="resetQuery">重置筛选</button>
           <button type="button" class="notice-dismiss" aria-label="关闭提示" @click="notice = undefined">×</button>
         </div>
@@ -975,7 +1004,10 @@ onUnmounted(() => {
         <SupportWorkspace v-if="live && session && liveSession && supportSection" :key="session" role="merchant" :session="liveSession" :handle-session-error="handleSessionError" />
 
         <ProductList v-if="route.kind === 'list' && session" :query="query" :result="listResult" :loading="loading" :error="readError"
-          :writing-id="writingId" :feedback="rowFeedback" :href="productHref" :selected-ids="selectedIds"
+          :writing-id="writingId" :feedback="rowFeedback" :href="productHref"
+          :preview-href="live ? id => merchantPreviewProductHref(session!, id) : undefined"
+          :preview-new-window="live"
+          :selected-ids="selectedIds"
           :batch-busy="batchBusy || findingOutOfStock || loggingOut"
           @change="changeQuery" @reset="resetQuery" @retry="loadCurrent" @publication="confirmPublication"
           @toggle-selection="toggleSelection" @toggle-page-selection="togglePageSelection" @clear-selection="clearSelection"
@@ -996,7 +1028,9 @@ onUnmounted(() => {
           @reload="reloadEditor" @dirty="editorDirty = $event" @pending-image="pendingImage = $event" />
 
         <ProductPreview v-if="route.kind === 'preview' && session && !loading && !readError && activeProduct" :product="activeProduct" :shop-name="shopName" merchant
-          :list-href="listHref" :edit-href="productHref('edit', activeProduct.id)" :public-href="activeProduct.published ? publicHref(session, activeProduct.id) : undefined" />
+          :list-href="listHref" :edit-href="productHref('edit', activeProduct.id)"
+          :public-href="activeProduct.published ? livePublicProductHref(session, activeProduct.id) : undefined"
+          :public-new-window="live" />
 
         <template v-if="route.kind === 'shop'">
           <PublicShop v-if="currentPublicShop && !route.id && !missingShop" :shop-name="currentPublicShop.name"

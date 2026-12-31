@@ -17,6 +17,9 @@ const props = defineProps<{
   error?: string
   detailHref: (id: string) => string
   contactHref?: string
+  previewMode?: boolean
+  homeHref?: string
+  shopsHref?: string
 }>()
 
 const emit = defineEmits<{
@@ -58,10 +61,25 @@ async function clearFilters() {
 
 <template>
   <div class="public-shop">
+    <nav v-if="!previewMode && (homeHref || shopsHref)" class="shop-breadcrumb" aria-label="当前位置">
+      <a v-if="homeHref" :href="homeHref">商城首页</a>
+      <template v-if="homeHref && shopsHref"><span aria-hidden="true">/</span></template>
+      <a v-if="shopsHref" :href="shopsHref">全部店铺</a>
+      <span aria-hidden="true">/</span>
+      <strong>{{ shopName }}</strong>
+    </nav>
+
     <header class="shop-sign">
       <div class="shop-emblem" aria-hidden="true">{{ shopInitial }}</div>
       <h1>{{ shopName }}</h1>
-      <a v-if="contactHref" class="button secondary shop-contact" :href="contactHref">联系商家</a>
+      <button
+        v-if="previewMode"
+        type="button"
+        class="button secondary shop-contact"
+        disabled
+        title="商家预览模式下不可联系商家"
+      >联系商家</button>
+      <a v-else-if="contactHref" class="button secondary shop-contact" :href="contactHref">联系商家</a>
     </header>
 
     <section class="shop-catalog" aria-labelledby="public-catalog-title" :aria-busy="loading">
@@ -116,6 +134,18 @@ async function clearFilters() {
 
 <style scoped>
 .shop-contact { margin-inline-start: auto; }
+.shop-breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+  color: var(--muted, #4d607b);
+  font-size: 13px;
+}
+.shop-breadcrumb a { color: var(--blue, #2856bd); text-decoration: none; }
+.shop-breadcrumb a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.shop-breadcrumb strong { color: var(--ink, #142540); font-weight: 650; }
 .public-shop { width: 100%; max-width: 1200px; min-width: 0; margin-inline: auto; }
 .shop-sign {
   position: relative;

@@ -104,14 +104,14 @@ public class MerchantProductQueryService {
     /** 解析搜索词：纯数字走 {@code product_no} 精确匹配，其余文本转义正则元字符并仅对 ASCII 字母做大小写不敏感匹配。 */
     private static MerchantProductQueryMapper.Filter filterFor(String rawQuery, String stock,
                                                                Integer minPriceCents, Integer maxPriceCents) {
-        String query = trimQuery(rawQuery);
-        boolean noMatch = query.codePointCount(0, query.length()) > 80;
+        String query = ProductSearchText.trimQuery(rawQuery);
+        boolean noMatch = query.codePointCount(0, query.length()) > ProductSearchText.MAX_QUERY_CODE_POINTS;
         if (!query.isEmpty() && !noMatch && query.chars().allMatch(value -> value >= '0' && value <= '9')) {
             Long number = parseProductNo(query);
             return new MerchantProductQueryMapper.Filter(null, null, number, stock, number == null,
                     minPriceCents, maxPriceCents);
         }
-        String pattern = query.isEmpty() || noMatch ? null : asciiInsensitiveLiteral(query);
+        String pattern = query.isEmpty() || noMatch ? null : ProductSearchText.asciiInsensitiveLiteral(query);
         String idPattern = pattern == null ? null : "\\A" + pattern + "\\z";
         return new MerchantProductQueryMapper.Filter(pattern, idPattern, null, stock, noMatch, minPriceCents, maxPriceCents);
     }
@@ -123,33 +123,6 @@ public class MerchantProductQueryService {
         } catch (NumberFormatException ignored) {
             return null;
         }
-    }
-
-    private static String trimQuery(String query) {
-        int start = 0;
-        int end = query.length();
-        while (start < end && querySpace(query.charAt(start))) start++;
-        while (start < end && querySpace(query.charAt(end - 1))) end--;
-        return query.substring(start, end);
-    }
-
-    private static boolean querySpace(char value) {
-        return Character.isSpaceChar(value) || value == '\ufeff' || (value >= '\t' && value <= '\r');
-    }
-
-    // The case-sensitive MySQL match folds only ASCII letters by construction. User punctuation stays literal.
-    private static String asciiInsensitiveLiteral(String query) {
-        StringBuilder result = new StringBuilder();
-        query.codePoints().forEach(letter -> {
-            if ((letter >= 'A' && letter <= 'Z') || (letter >= 'a' && letter <= 'z')) {
-                char ascii = (char) letter;
-                result.append('[').append(Character.toUpperCase(ascii)).append(Character.toLowerCase(ascii)).append(']');
-            } else {
-                if ("\\^$.|?*+()[]{}".indexOf(letter) >= 0) result.append('\\');
-                result.appendCodePoint(letter);
-            }
-        });
-        return result.toString();
     }
 
     private static String coverUrl(MerchantProductQueryMapper.PageRow row) {
